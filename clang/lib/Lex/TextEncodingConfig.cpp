@@ -24,7 +24,7 @@ TextEncodingConfig::getConverter(ConversionAction Action) const {
 std::error_code
 TextEncodingConfig::setConvertersFromOptions(TextEncodingConfig &TEC,
                                              const clang::LangOptions &Opts,
-                                             const clang::TargetInfo &TInfo) {
+                                             clang::TargetInfo &TInfo) {
   using namespace llvm;
   TEC.InternalEncoding = "UTF-8";
   TEC.SystemEncoding = TInfo.getTriple().getDefaultNarrowTextEncoding();
@@ -38,10 +38,19 @@ TextEncodingConfig::setConvertersFromOptions(TextEncodingConfig &TEC,
   ErrorOr<TextEncodingConverter> ErrorOrConverter =
       llvm::TextEncodingConverter::create(TEC.InternalEncoding,
                                           TEC.ExecEncoding);
-  if (ErrorOrConverter)
+  if (ErrorOrConverter) {
     TEC.ToExecEncodingConverter =
         new TextEncodingConverter(std::move(*ErrorOrConverter));
-  else
+    TInfo.ExecStrConverter = TEC.ToExecEncodingConverter;
+  } else
     return ErrorOrConverter.getError();
+
+  ErrorOrConverter = llvm::TextEncodingConverter::create(TEC.SystemEncoding,
+                                                         TEC.InternalEncoding);
+
+  if (ErrorOrConverter)
+    TInfo.FormatStrConverter =
+        new TextEncodingConverter(std::move(*ErrorOrConverter));
+
   return std::error_code();
 }
