@@ -44,11 +44,8 @@ int main(int, char**) {
   }
   {
     typedef std::vector<MoveOnly, some_alloc<MoveOnly>> C;
-    //  In C++17, move constructors for allocators are not allowed to throw
-#if TEST_STD_VER > 14
+#if TEST_STD_VER > 14 || defined(_LIBCPP_VERSION)
     static_assert(std::is_nothrow_move_constructible<C>::value, "");
-#else
-    static_assert(!std::is_nothrow_move_constructible<C>::value, "");
 #endif
   }
 
