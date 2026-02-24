@@ -133,7 +133,13 @@ Diag &Diag::operator<<(const Value &V) {
 
 /// Hexadecimal printing for numbers too large for Printf to handle directly.
 static void RenderHex(InternalScopedString *Buffer, UIntMax Val) {
-#if HAVE_INT128_T
+#if HAVE_INT256_T
+  Buffer->AppendF("0x%08x%08x%08x%08x%08x%08x%08x%08x",
+                  (unsigned int)(Val >> 224), (unsigned int)(Val >> 192),
+                  (unsigned int)(Val >> 160), (unsigned int)(Val >> 128),
+                  (unsigned int)(Val >> 96), (unsigned int)(Val >> 64),
+                  (unsigned int)(Val >> 32), (unsigned int)(Val));
+#elif HAVE_INT128_T
   Buffer->AppendF("0x%08x%08x%08x%08x", (unsigned int)(Val >> 96),
                   (unsigned int)(Val >> 64), (unsigned int)(Val >> 32),
                   (unsigned int)(Val));
