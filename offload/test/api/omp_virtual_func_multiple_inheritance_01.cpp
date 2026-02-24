@@ -1,4 +1,6 @@
 // RUN: %libomptarget-compilexx-run-and-check-generic
+// UNSUPPORTED: intelgpu
+// REQUIRES: gpu
 
 #include <assert.h>
 #include <omp.h>
