@@ -1392,7 +1392,7 @@ public:
     return getTailFoldingStyle() != TailFoldingStyle::None;
   }
 
-  void checkIfPartialAliasMaskingIsEnabled() {
+  void tryToEnablePartialAliasMasking() {
     assert(foldTailByMasking() && "Expected tail folding to be enabled!");
     assert(!IsPartialAliasMaskingEnabled &&
            "Partial alias masking already checked!");
@@ -3798,7 +3798,7 @@ LoopVectorizationCostModel::computeMaxVF(ElementCount UserVF, unsigned UserIC) {
 
       MaxFactors.FixedVF = ElementCount::getFixed(1);
     } else {
-      checkIfPartialAliasMaskingIsEnabled();
+      tryToEnablePartialAliasMasking();
     }
     return MaxFactors;
   }
