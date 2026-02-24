@@ -1,94 +1,136 @@
 ; RUN: llc < %s -mtriple=i686-unknown-unknown | FileCheck %s --check-prefixes=CHECK,X86
 ; RUN: llc < %s -mtriple=x86_64-unknown-unknown | FileCheck %s --check-prefixes=CHECK,X64
 
+; On i686, these are expanded inline. On x86_64 with MaxLargeFPConvertBitWidthSupported=256,
+; i129 is promoted to i256 and uses __fix*oi / __float*oi libcalls.
 define i129 @fptosi_float(float %a) nounwind {
-; CHECK-LABEL: fptosi_float:
-; CHECK-NOT:     call
+; X86-LABEL: fptosi_float:
+; X86-NOT:     __fixsfoi
+;
+; X64-LABEL: fptosi_float:
+; X64:         callq __fixsfoi@PLT
   %res = fptosi float %a to i129
   ret i129 %res
 }
 
 define i129 @fptosi_double(double %a) nounwind {
-; CHECK-LABEL: fptosi_double:
-; CHECK-NOT:     call
+; X86-LABEL: fptosi_double:
+; X86-NOT:     __fixdfoi
+;
+; X64-LABEL: fptosi_double:
+; X64:         callq __fixdfoi@PLT
   %res = fptosi double %a to i129
   ret i129 %res
 }
 
 define i129 @fptosi_fp128(fp128 %a) nounwind {
-; CHECK-LABEL: fptosi_fp128:
-; CHECK-NOT:     call
+; X86-LABEL: fptosi_fp128:
+; X86-NOT:     __fixtfoi
+;
+; X64-LABEL: fptosi_fp128:
+; X64:         callq __fixtfoi@PLT
   %res = fptosi fp128 %a to i129
   ret i129 %res
 }
 
 define i129 @fptoui_float(float %a) nounwind {
-; CHECK-LABEL: fptoui_float:
-; CHECK-NOT:     call
+; X86-LABEL: fptoui_float:
+; X86-NOT:     __fixunssfoi
+;
+; X64-LABEL: fptoui_float:
+; X64:         callq __fixunssfoi@PLT
   %res = fptoui float %a to i129
   ret i129 %res
 }
 
 define i129 @fptoui_double(double %a) nounwind {
-; CHECK-LABEL: fptoui_double:
-; CHECK-NOT:     call
+; X86-LABEL: fptoui_double:
+; X86-NOT:     __fixunsdfoi
+;
+; X64-LABEL: fptoui_double:
+; X64:         callq __fixunsdfoi@PLT
   %res = fptoui double %a to i129
   ret i129 %res
 }
 
 define i129 @fptoui_fp128(fp128 %a) nounwind {
-; CHECK-LABEL: fptoui_fp128:
-; CHECK-NOT:     call
+; X86-LABEL: fptoui_fp128:
+; X86-NOT:     __fixunstfoi
+;
+; X64-LABEL: fptoui_fp128:
+; X64:         callq __fixunstfoi@PLT
   %res = fptoui fp128 %a to i129
   ret i129 %res
 }
 
 define float @sitofp_float(i129 %a) nounwind {
-; CHECK-LABEL: sitofp_float:
-; CHECK-NOT:     call
+; X86-LABEL: sitofp_float:
+; X86-NOT:     __floatoisf
+;
+; X64-LABEL: sitofp_float:
+; X64:         callq __floatoisf@PLT
   %res = sitofp i129 %a to float
   ret float %res
 }
 
 define double @sitofp_double(i129 %a) nounwind {
-; CHECK-LABEL: sitofp_double:
-; CHECK-NOT:     call
+; X86-LABEL: sitofp_double:
+; X86-NOT:     __floatoidf
+;
+; X64-LABEL: sitofp_double:
+; X64:         callq __floatoidf@PLT
   %res = sitofp i129 %a to double
   ret double %res
 }
 
 define fp128 @sitofp_fp128(i129 %a) nounwind {
-; CHECK-LABEL: sitofp_fp128:
-; CHECK-NOT:     call
+; X86-LABEL: sitofp_fp128:
+; X86-NOT:     __floatoitf
+;
+; X64-LABEL: sitofp_fp128:
+; X64:         callq __floatoitf@PLT
   %res = sitofp i129 %a to fp128
   ret fp128 %res
 }
 
 define float @uitofp_float(i129 %a) nounwind {
-; CHECK-LABEL: uitofp_float:
-; CHECK-NOT:     call
+; X86-LABEL: uitofp_float:
+; X86-NOT:     __floatunoisf
+;
+; X64-LABEL: uitofp_float:
+; X64:         callq __floatunoisf@PLT
   %res = uitofp i129 %a to float
   ret float %res
 }
 
 define double @uitofp_double(i129 %a) nounwind {
-; CHECK-LABEL: uitofp_double:
-; CHECK-NOT:     call
+; X86-LABEL: uitofp_double:
+; X86-NOT:     __floatunoidf
+;
+; X64-LABEL: uitofp_double:
+; X64:         callq __floatunoidf@PLT
   %res = uitofp i129 %a to double
   ret double %res
 }
 
 define fp128 @uitofp_fp128(i129 %a) nounwind {
-; CHECK-LABEL: uitofp_fp128:
-; CHECK-NOT:     call
+; X86-LABEL: uitofp_fp128:
+; X86-NOT:     __floatunoitf
+;
+; X64-LABEL: uitofp_fp128:
+; X64:         callq __floatunoitf@PLT
   %res = uitofp i129 %a to fp128
   ret fp128 %res
 }
 
-; higher sizes
+; i257 is wider than MaxLargeFPConvertBitWidthSupported=256, so the FP conversion
+; is expanded inline. The inline expansion uses i256 multiply/shift libcalls.
 define i257 @fptosi257_double(double %a) nounwind {
-; CHECK-LABEL: fptosi257_double:
-; CHECK-NOT:     call
+; X86-LABEL: fptosi257_double:
+; X86-NOT:     __fixdfoi
+;
+; X64-LABEL: fptosi257_double:
+; X64-NOT:     __fixdfoi
   %res = fptosi double %a to i257
   ret i257 %res
 }

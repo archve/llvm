@@ -16,10 +16,10 @@ define i129 @v_sdiv_i129_v_pow2k(i129 %lhs) nounwind {
 ; X64-NEXT:    addq %rdi, %rax
 ; X64-NEXT:    adcq $0, %rsi
 ; X64-NEXT:    adcq $0, %rcx
+; X64-NEXT:    shrdq $33, %rsi, %rax
 ; X64-NEXT:    andl $1, %ecx
 ; X64-NEXT:    movq %rcx, %rdx
 ; X64-NEXT:    negq %rdx
-; X64-NEXT:    shrdq $33, %rsi, %rax
 ; X64-NEXT:    shldq $31, %rsi, %rdx
 ; X64-NEXT:    retq
 ;
@@ -37,13 +37,13 @@ define i129 @v_sdiv_i129_v_pow2k(i129 %lhs) nounwind {
 ; X64-O0-NEXT:    addq %rax, %rdi
 ; X64-O0-NEXT:    adcq $0, %rsi
 ; X64-O0-NEXT:    adcq $0, %rdx
-; X64-O0-NEXT:    movl %edx, %eax
-; X64-O0-NEXT:    andl $1, %eax
-; X64-O0-NEXT:    movl %eax, %ecx
-; X64-O0-NEXT:    movq %rcx, %rdx
-; X64-O0-NEXT:    negq %rdx
 ; X64-O0-NEXT:    movq %rsi, %rax
 ; X64-O0-NEXT:    shldq $31, %rdi, %rax
+; X64-O0-NEXT:    movl %edx, %ecx
+; X64-O0-NEXT:    andl $1, %ecx
+; X64-O0-NEXT:    # kill: def $rcx killed $ecx
+; X64-O0-NEXT:    movq %rcx, %rdx
+; X64-O0-NEXT:    negq %rdx
 ; X64-O0-NEXT:    shldq $31, %rsi, %rdx
 ; X64-O0-NEXT:    retq
 ;
@@ -139,25 +139,61 @@ define i129 @v_sdiv_i129_v_pow2k(i129 %lhs) nounwind {
 define i129 @v_sdiv_exact_i129_v_pow2k(i129 %lhs) nounwind {
 ; X64-LABEL: v_sdiv_exact_i129_v_pow2k:
 ; X64:       # %bb.0:
+; X64-NEXT:    pushq %rbp
+; X64-NEXT:    movq %rsp, %rbp
+; X64-NEXT:    andq $-32, %rsp
+; X64-NEXT:    subq $64, %rsp
 ; X64-NEXT:    movq %rdx, %rcx
-; X64-NEXT:    movq %rdi, %rax
+; X64-NEXT:    movq %rsi, %rdx
+; X64-NEXT:    movq %rdi, %rsi
 ; X64-NEXT:    andl $1, %ecx
-; X64-NEXT:    movq %rcx, %rdx
-; X64-NEXT:    negq %rdx
-; X64-NEXT:    shrdq $33, %rsi, %rax
-; X64-NEXT:    shldq $31, %rsi, %rdx
+; X64-NEXT:    negq %rcx
+; X64-NEXT:    subq $8, %rsp
+; X64-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-NEXT:    movabsq $8589934592, %r9 # imm = 0x200000000
+; X64-NEXT:    movq %rcx, %r8
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    callq __divoi3@PLT
+; X64-NEXT:    addq $32, %rsp
+; X64-NEXT:    movq {{[0-9]+}}(%rsp), %rcx
+; X64-NEXT:    andl $1, %ecx
+; X64-NEXT:    movq (%rsp), %rax
+; X64-NEXT:    movq {{[0-9]+}}(%rsp), %rdx
+; X64-NEXT:    movq %rbp, %rsp
+; X64-NEXT:    popq %rbp
 ; X64-NEXT:    retq
 ;
 ; X64-O0-LABEL: v_sdiv_exact_i129_v_pow2k:
 ; X64-O0:       # %bb.0:
-; X64-O0-NEXT:    movq %rsi, %rax
-; X64-O0-NEXT:    shldq $31, %rdi, %rax
-; X64-O0-NEXT:    movl %edx, %ecx
-; X64-O0-NEXT:    andl $1, %ecx
-; X64-O0-NEXT:    # kill: def $rcx killed $ecx
-; X64-O0-NEXT:    movq %rcx, %rdx
-; X64-O0-NEXT:    negq %rdx
-; X64-O0-NEXT:    shldq $31, %rsi, %rdx
+; X64-O0-NEXT:    pushq %rbp
+; X64-O0-NEXT:    movq %rsp, %rbp
+; X64-O0-NEXT:    andq $-32, %rsp
+; X64-O0-NEXT:    subq $96, %rsp
+; X64-O0-NEXT:    movq %rdx, %rax
+; X64-O0-NEXT:    movq %rsi, %rdx
+; X64-O0-NEXT:    movq %rdi, %rsi
+; X64-O0-NEXT:    movq %rsp, %rcx
+; X64-O0-NEXT:    movq $0, 16(%rcx)
+; X64-O0-NEXT:    movq $0, 8(%rcx)
+; X64-O0-NEXT:    movq $0, (%rcx)
+; X64-O0-NEXT:    # kill: def $eax killed $eax killed $rax
+; X64-O0-NEXT:    andl $1, %eax
+; X64-O0-NEXT:    movl %eax, %r8d
+; X64-O0-NEXT:    negq %r8
+; X64-O0-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-O0-NEXT:    movabsq $8589934592, %r9 # imm = 0x200000000
+; X64-O0-NEXT:    movq %r8, %rcx
+; X64-O0-NEXT:    callq __divoi3@PLT
+; X64-O0-NEXT:    movq {{[0-9]+}}(%rsp), %rax
+; X64-O0-NEXT:    # kill: def $eax killed $eax killed $rax
+; X64-O0-NEXT:    andl $1, %eax
+; X64-O0-NEXT:    movl %eax, %ecx
+; X64-O0-NEXT:    movq {{[0-9]+}}(%rsp), %rax
+; X64-O0-NEXT:    movq {{[0-9]+}}(%rsp), %rdx
+; X64-O0-NEXT:    movq %rbp, %rsp
+; X64-O0-NEXT:    popq %rbp
 ; X64-O0-NEXT:    retq
 ;
 ; X86-LABEL: v_sdiv_exact_i129_v_pow2k:
