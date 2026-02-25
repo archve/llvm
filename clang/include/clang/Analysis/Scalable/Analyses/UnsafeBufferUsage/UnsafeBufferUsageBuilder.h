@@ -15,13 +15,16 @@
 namespace clang::ssaf {
 class UnsafeBufferUsageTUSummaryBuilder : public TUSummaryBuilder {
 public:
+  UnsafeBufferUsageTUSummaryBuilder(TUSummary &Summary)
+      : TUSummaryBuilder(Summary) {}
+
   static EntityPointerLevel buildEntityPointerLevel(EntityId Entity,
                                                     unsigned PointerLevel) {
     return {Entity, PointerLevel};
   }
 
   static std::unique_ptr<UnsafeBufferUsageEntitySummary>
-  buildUnsafeBufferUsageEntitySummary(EntityPointerLevelSet &&UnsafeBuffers) {
+  buildUnsafeBufferUsageEntitySummary(EntityPointerLevelSet UnsafeBuffers) {
     return std::make_unique<UnsafeBufferUsageEntitySummary>(
         UnsafeBufferUsageEntitySummary(std::move(UnsafeBuffers)));
   }
