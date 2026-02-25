@@ -7239,6 +7239,12 @@ void Sema::CheckCompletedCXXClass(Scope *S, CXXRecordDecl *Record) {
   bool HasMethodWithOverrideControl = false,
        HasOverridingMethodWithoutOverrideControl = false;
   for (auto *D : Record->decls()) {
+    if (auto *DA = getDLLAttr(D);
+        DA && D->hasAttr<ExcludeFromExplicitInstantiationAttr>()) {
+      Diag(DA->getRange().getBegin(), diag::warn_attribute_ignored) << *DA;
+      D->dropAttrs<DLLExportAttr, DLLImportAttr>();
+    }
+
     if (auto *M = dyn_cast<CXXMethodDecl>(D)) {
       // FIXME: We could do this check for dependent types with non-dependent
       // bases.
