@@ -9538,6 +9538,16 @@ unsigned clang_CXXMethod_isConst(CXCursor C) {
   return (Method && Method->getMethodQualifiers().hasConst()) ? 1 : 0;
 }
 
+unsigned clang_CXXMethod_isVolatile(CXCursor C) {
+  if (!clang_isDeclaration(C.kind))
+    return 0;
+
+  const Decl *D = cxcursor::getCursorDecl(C);
+  const CXXMethodDecl *Method =
+      D ? dyn_cast_or_null<CXXMethodDecl>(D->getAsFunction()) : nullptr;
+  return (Method && Method->getMethodQualifiers().hasVolatile()) ? 1 : 0;
+}
+
 unsigned clang_CXXMethod_isDefaulted(CXCursor C) {
   if (!clang_isDeclaration(C.kind))
     return 0;
@@ -9615,6 +9625,22 @@ unsigned clang_CXXMethod_isExplicit(CXCursor C) {
 
   if (const auto *Conv = dyn_cast<CXXConversionDecl>(FD))
     return Conv->isExplicit();
+
+  return 0;
+}
+
+unsigned clang_Cursor_isConstexpr(CXCursor C) {
+  if (!clang_isDeclaration(C.kind))
+    return 0;
+
+  const Decl *D = cxcursor::getCursorDecl(C);
+  if (!D)
+    return 0;
+
+  if (const auto *VD = dyn_cast<VarDecl>(D))
+    return VD->isConstexpr();
+  if (const auto *FD = dyn_cast<FunctionDecl>(D))
+    return FD->isConstexpr();
 
   return 0;
 }

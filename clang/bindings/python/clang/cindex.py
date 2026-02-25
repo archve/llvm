@@ -1681,6 +1681,13 @@ class Cursor(Structure):
         return bool(conf.lib.clang_CXXMethod_isConst(self))
 
     @cursor_null_guard
+    def is_volatile_method(self) -> bool:
+        """Returns True if the cursor refers to a C++ member function or member
+        function template that is declared 'volatile'.
+        """
+        return bool(conf.lib.clang_CXXMethod_isVolatile(self))
+
+    @cursor_null_guard
     def is_converting_constructor(self) -> bool:
         """Returns True if the cursor refers to a C++ converting constructor."""
         return bool(conf.lib.clang_CXXConstructor_isConvertingConstructor(self))
@@ -1851,6 +1858,11 @@ class Cursor(Structure):
     def is_scoped_enum(self) -> bool:
         """Returns True if the cursor refers to a scoped enum declaration."""
         return bool(conf.lib.clang_EnumDecl_isScoped(self))
+
+    @cursor_null_guard
+    def is_constexpr(self) -> bool:
+        """Returns True if the cursor refers to a constexpr declaration."""
+        return bool(conf.lib.clang_Cursor_isConstexpr(self))
 
     @cursor_null_guard
     def get_definition(self) -> Cursor | None:
@@ -4251,6 +4263,7 @@ FUNCTION_LIST: list[LibFunc] = [
     ("clang_CXXConstructor_isMoveConstructor", [Cursor], c_uint),
     ("clang_CXXField_isMutable", [Cursor], c_uint),
     ("clang_CXXMethod_isConst", [Cursor], c_uint),
+    ("clang_CXXMethod_isVolatile", [Cursor], c_uint),
     ("clang_CXXMethod_isDefaulted", [Cursor], c_uint),
     ("clang_CXXMethod_isDeleted", [Cursor], c_uint),
     ("clang_CXXMethod_isCopyAssignmentOperator", [Cursor], c_uint),
@@ -4436,6 +4449,7 @@ FUNCTION_LIST: list[LibFunc] = [
     ("clang_Cursor_isAnonymousRecordDecl", [Cursor], c_uint),
     ("clang_Cursor_isBitField", [Cursor], c_uint),
     ("clang_Cursor_isFunctionInlined", [Cursor], c_uint),
+    ("clang_Cursor_isConstexpr", [Cursor], c_uint),
     ("clang_Location_isInSystemHeader", [SourceLocation], c_int),
     ("clang_PrintingPolicy_dispose", [PrintingPolicy]),
     ("clang_PrintingPolicy_getProperty", [PrintingPolicy, c_int], c_uint),

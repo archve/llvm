@@ -197,6 +197,19 @@ class TestCursor(unittest.TestCase):
         self.assertTrue(foo.is_const_method())
         self.assertFalse(bar.is_const_method())
 
+    def test_is_volatile_method(self):
+        """Ensure Cursor.is_volatile_method works."""
+        source = "class X { void foo() volatile; void bar(); };"
+        tu = get_tu(source, lang="cpp")
+
+        foo = get_cursor(tu, "foo")
+        bar = get_cursor(tu, "bar")
+        self.assertIsNotNone(foo)
+        self.assertIsNotNone(bar)
+
+        self.assertTrue(foo.is_volatile_method())
+        self.assertFalse(bar.is_volatile_method())
+
     def test_is_converting_constructor(self):
         """Ensure Cursor.is_converting_constructor works."""
         source = "class X { explicit X(int); X(double); X(); };"
@@ -564,6 +577,25 @@ class TestCursor(unittest.TestCase):
         self.assertFalse(cls.is_scoped_enum())
         self.assertFalse(regular_enum.is_scoped_enum())
         self.assertTrue(scoped_enum.is_scoped_enum())
+
+    def test_is_constexpr(self):
+        """Ensure Cursor.is_constexpr works."""
+        source = "constexpr int x = 42; int y = 1; struct S { constexpr int foo() { return 1; } int bar() { return 2; } };"
+        tu = get_tu(source, lang="cpp", flags=["--std=c++14"])
+
+        x = get_cursor(tu, "x")
+        y = get_cursor(tu, "y")
+        foo = get_cursor(tu, "foo")
+        bar = get_cursor(tu, "bar")
+        self.assertIsNotNone(x)
+        self.assertIsNotNone(y)
+        self.assertIsNotNone(foo)
+        self.assertIsNotNone(bar)
+
+        self.assertTrue(x.is_constexpr())
+        self.assertFalse(y.is_constexpr())
+        self.assertTrue(foo.is_constexpr())
+        self.assertFalse(bar.is_constexpr())
 
     def test_get_definition(self):
         """Ensure Cursor.get_definition works."""
