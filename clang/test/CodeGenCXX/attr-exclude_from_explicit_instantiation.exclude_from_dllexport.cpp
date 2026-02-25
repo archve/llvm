@@ -1,12 +1,20 @@
-// RUN: %clang_cc1 -triple x86_64-win32 -fms-extensions -emit-llvm -o - %s | \
-// RUN:     FileCheck %s --check-prefixes=MSC --implicit-check-not=to_be_ --implicit-check-not=" dllexport"
-// RUN: %clang_cc1 -triple x86_64-mingw                 -emit-llvm -o - %s | \
-// RUN:     FileCheck %s --check-prefixes=GNU --implicit-check-not=to_be_ --implicit-check-not=" dllexport"
-// RUN: %clang_cc1 -triple x86_64-cygwin                -emit-llvm -o - %s | \
-// RUN:     FileCheck %s --check-prefixes=GNU --implicit-check-not=to_be_ --implicit-check-not=" dllexport"
+// RUN: rm -rf %t.dir && mkdir %t.dir && cd %t.dir
+//
+// RUN: %clang_cc1 -triple x86_64-win32 -fms-extensions -emit-llvm -o - %s > x86_64-win32.ll
+// RUN: FileCheck %s --check-prefixes=MSC                                  < x86_64-win32.ll
+// RUN: FileCheck %s --check-prefixes=NEGATIVE                             < x86_64-win32.ll
+//
+// RUN: %clang_cc1 -triple x86_64-mingw                 -emit-llvm -o - %s > x86_64-mingw.ll
+// RUN: FileCheck %s --check-prefixes=GNU                                  < x86_64-mingw.ll
+// RUN: FileCheck %s --check-prefixes=NEGATIVE                             < x86_64-mingw.ll
+//
+// RUN: %clang_cc1 -triple x86_64-cygwin                -emit-llvm -o - %s > x86_64-cygwin.ll
+// RUN: FileCheck %s --check-prefixes=GNU                                  < x86_64-cygwin.ll
+// RUN: FileCheck %s --check-prefixes=NEGATIVE                             < x86_64-cygwin.ll
 
-// Test that __declspec(dllexport) doesn't instantiate entities marked with
-// the exclude_from_explicit_instantiation attribute unless marked as dllexport explicitly.
+// Because --implicit-check-not doesn't work with -DAG checks, negative checks
+// are performed on another independent path.
+// NEGATIVE-NOT: notToBeInstantiated
 
 #define EXCLUDE_ATTR __attribute__((exclude_from_explicit_instantiation))
 
@@ -14,166 +22,148 @@ struct NoAttrTag {};
 struct WithExportTag {};
 struct ImplicitTag {};
 
+// Test that __declspec(dllexport) doesn't instantiate entities marked with
+// the exclude_from_explicit_instantiation attribute.
 template <class T>
 struct BasicCase {
-  // This will be instantiated explicitly as an exported function because it
-  // inherits dllexport from the class instantiation.
-  void to_be_exported();
-
-  // This will be instantiated implicitly as an exported function because it is
-  // marked as dllexport explicitly.
-  EXCLUDE_ATTR __declspec(dllexport) void to_be_memberwise_exported();
-
-  // This will be instantiated implicitly but won't be exported.
-  EXCLUDE_ATTR void not_to_be_exported();
-
-  // This won't be instantiated.
-  EXCLUDE_ATTR void not_to_be_instantiated();
+  void noAttrMethod() {}
+  EXCLUDE_ATTR void excludedMethod() {}
+  EXCLUDE_ATTR __declspec(dllexport) void excludedExportedMethod() {}
+  EXCLUDE_ATTR void notToBeInstantiated() {}
+  EXCLUDE_ATTR __declspec(dllexport) void notToBeInstantiated_withExport() {}
 };
 
-// Member functions can't be inlined since clang in MinGW mode doesn't export/import them that are inlined.
-template <class T> void BasicCase<T>::to_be_exported() {}
-template <class T> void BasicCase<T>::to_be_memberwise_exported() {}
-template <class T> void BasicCase<T>::not_to_be_exported() {}
-template <class T> void BasicCase<T>::not_to_be_instantiated() {}
+/// Test that an exported explicit instantiation definition causes to export
+/// non-exclued methods (i.e., noAttrMethod) only.
+template struct __declspec(dllexport) BasicCase<WithExportTag>;
+// MSC-DAG: define weak_odr dso_local dllexport void @"?noAttrMethod@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
+// GNU-DAG: define weak_odr dso_local dllexport void @_ZN9BasicCaseI13WithExportTagE12noAttrMethodEv
 
-// Attach the attribute to class template declaration instead of instantiation declaration.
+/// Test that a non-exported explicit instantiation definition instantiates
+/// non-exclued methods but not exports.
+template struct BasicCase<NoAttrTag>;
+// MSC-DAG: define weak_odr dso_local void @"?noAttrMethod@?$BasicCase@UNoAttrTag@@@@QEAAXXZ"
+// GNU-DAG: define weak_odr dso_local void @_ZN9BasicCaseI9NoAttrTagE12noAttrMethodEv
+
+/// Test that an excluded method isn't exported even if the previous explicit
+/// instantiation definition or the method itself is exported.
+/// A never-called method `notToBeInstantiated` makes sure that an excluded
+/// method isn't instantiated unexpectedly.
+void useBasicCase() {
+  BasicCase<WithExportTag>().excludedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedMethod@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN9BasicCaseI13WithExportTagE14excludedMethodEv
+
+  BasicCase<WithExportTag>().excludedExportedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedExportedMethod@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN9BasicCaseI13WithExportTagE22excludedExportedMethodEv
+
+  BasicCase<NoAttrTag>().excludedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedMethod@?$BasicCase@UNoAttrTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN9BasicCaseI9NoAttrTagE14excludedMethodEv
+
+  BasicCase<NoAttrTag>().excludedExportedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedExportedMethod@?$BasicCase@UNoAttrTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN9BasicCaseI9NoAttrTagE22excludedExportedMethodEv
+
+  BasicCase<ImplicitTag>().excludedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedMethod@?$BasicCase@UImplicitTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN9BasicCaseI11ImplicitTagE14excludedMethodEv
+
+  BasicCase<ImplicitTag>().excludedExportedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedExportedMethod@?$BasicCase@UImplicitTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN9BasicCaseI11ImplicitTagE22excludedExportedMethodEv
+}
+
+// Test that a class-level dllexport attribute won't affect to excluded methods.
 template <class T>
 struct __declspec(dllexport) ExportWholeTemplate {
-  // This will be exported if and only if no explicit instantiations are provided.
-  EXCLUDE_ATTR void to_be_exported_iff_no_explicit_instantiation();
+  void noAttrMethod() {}
+  EXCLUDE_ATTR void excludedMethod() {}
+  EXCLUDE_ATTR void notToBeInstantiated() {}
 };
 
-template <class T> void ExportWholeTemplate<T>::to_be_exported_iff_no_explicit_instantiation() {}
+template struct ExportWholeTemplate<NoAttrTag>;
+// MSC-DAG: define weak_odr dso_local dllexport void @"?noAttrMethod@?$ExportWholeTemplate@UNoAttrTag@@@@QEAAXXZ"
+// GNU-DAG: define weak_odr dso_local dllexport void @_ZN19ExportWholeTemplateI9NoAttrTagE12noAttrMethodEv
+
+void useExportWholeTemplate() {
+  ExportWholeTemplate<NoAttrTag>().excludedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedMethod@?$ExportWholeTemplate@UNoAttrTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN19ExportWholeTemplateI9NoAttrTagE14excludedMethodEv
+
+  ExportWholeTemplate<ImplicitTag>().excludedMethod();
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedMethod@?$ExportWholeTemplate@UImplicitTag@@@@QEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN19ExportWholeTemplateI11ImplicitTagE14excludedMethodEv
+}
 
 // Interaction with VTables.
 template <class T>
 struct Polymorphic {
-  // This will be instanciated by the explicit template instantiation definition.
-  virtual void to_be_exported();
-
-  // This will be instantiated by the VTable definition, regardless of
-  // `exclude_from_explicit_instantiation`.
-  // The dllexport attribute won't be inherited.
-  EXCLUDE_ATTR virtual void to_be_instantiated();
-
-  // This too, but will be exported by the member attribute.
-  EXCLUDE_ATTR __declspec(dllexport) virtual void to_be_memberwise_exported();
+  EXCLUDE_ATTR explicit Polymorphic() = default;
+  virtual void noAttrVirtualMethod() {}
+  EXCLUDE_ATTR virtual void excludedVirtualMethod() {}
+  EXCLUDE_ATTR __declspec(dllexport) virtual void excludedExportedVirtualMethod() {}
+  EXCLUDE_ATTR void notToBeInstantiated() {}
+  EXCLUDE_ATTR __declspec(dllexport) void notToBeInstantiated_withExport() {}
 };
 
-template <class T> void Polymorphic<T>::to_be_exported() {}
-template <class T> void Polymorphic<T>::to_be_instantiated() {}
-template <class T> void Polymorphic<T>::to_be_memberwise_exported() {}
-
-// MSC: $"?to_be_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ" = comdat any
-// MSC: $"?to_be_exported@?$Polymorphic@UWithExportTag@@@@UEAAXXZ" = comdat any
-// MSC: $"?to_be_exported@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ" = comdat any
-// MSC: $"?to_be_memberwise_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ" = comdat any
-// MSC: $"?not_to_be_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ" = comdat any
-// MSC: $"?to_be_exported_iff_no_explicit_instantiation@?$ExportWholeTemplate@UNoAttrTag@@@@QEAAXXZ" = comdat any
-// MSC: $"?to_be_exported_iff_no_explicit_instantiation@?$ExportWholeTemplate@UImplicitTag@@@@QEAAXXZ" = comdat any
-// MSC: $"?to_be_instantiated@?$Polymorphic@UWithExportTag@@@@UEAAXXZ" = comdat any
-// MSC: $"?to_be_memberwise_exported@?$Polymorphic@UWithExportTag@@@@UEAAXXZ" = comdat any
-// MSC: $"?to_be_instantiated@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ" = comdat any
-// MSC: $"?to_be_memberwise_exported@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ" = comdat any
-// GNU: $_ZN9BasicCaseI13WithExportTagE14to_be_exportedEv = comdat any
-// GNU: $_ZN11PolymorphicI13WithExportTagE14to_be_exportedEv = comdat any
-// GNU: $_ZN11PolymorphicI9NoAttrTagE14to_be_exportedEv = comdat any
-// GNU: $_ZN9BasicCaseI13WithExportTagE25to_be_memberwise_exportedEv = comdat any
-// GNU: $_ZN9BasicCaseI13WithExportTagE18not_to_be_exportedEv = comdat any
-// GNU: $_ZN19ExportWholeTemplateI9NoAttrTagE44to_be_exported_iff_no_explicit_instantiationEv = comdat any
-// GNU: $_ZN19ExportWholeTemplateI11ImplicitTagE44to_be_exported_iff_no_explicit_instantiationEv = comdat any
-// GNU: $_ZN11PolymorphicI13WithExportTagE18to_be_instantiatedEv = comdat any
-// GNU: $_ZN11PolymorphicI13WithExportTagE25to_be_memberwise_exportedEv = comdat any
-// GNU: $_ZN11PolymorphicI9NoAttrTagE18to_be_instantiatedEv = comdat any
-// GNU: $_ZN11PolymorphicI9NoAttrTagE25to_be_memberwise_exportedEv = comdat any
-
-// MSC: @0 = private unnamed_addr constant {{.*}}, comdat($"??_7?$Polymorphic@UWithExportTag@@@@6B@")
-// MSC: @1 = private unnamed_addr constant {{.*}}, comdat($"??_7?$Polymorphic@UNoAttrTag@@@@6B@")
-// MSC: @"??_7?$Polymorphic@UWithExportTag@@@@6B@" = dllexport unnamed_addr
-// MSC: @"??_7?$Polymorphic@UNoAttrTag@@@@6B@" = unnamed_addr
-// GNU: @_ZTV11PolymorphicI13WithExportTagE = weak_odr dso_local dllexport unnamed_addr constant {{.*}}, comdat
-// GNU: @_ZTV11PolymorphicI9NoAttrTagE = weak_odr dso_local unnamed_addr constant {{.*}}, comdat
-
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$BasicCase@UWithExportTag@@@@QEAAAEAU0@AEBU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$BasicCase@UWithExportTag@@@@QEAAAEAU0@$$QEAU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} void @"?to_be_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
-// GNU: define weak_odr dso_local dllexport{{.*}} ptr @_ZN9BasicCaseI13WithExportTagEaSERKS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} ptr @_ZN9BasicCaseI13WithExportTagEaSEOS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN9BasicCaseI13WithExportTagE14to_be_exportedEv
-template struct __declspec(dllexport) BasicCase<WithExportTag>;
-
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$ExportWholeTemplate@UNoAttrTag@@@@QEAAAEAU0@AEBU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$ExportWholeTemplate@UNoAttrTag@@@@QEAAAEAU0@$$QEAU0@@Z"
-// GNU: define weak_odr dso_local dllexport{{.*}} ptr @_ZN19ExportWholeTemplateI9NoAttrTagEaSERKS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} ptr @_ZN19ExportWholeTemplateI9NoAttrTagEaSEOS1_
-template struct ExportWholeTemplate<NoAttrTag>;
-
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$Polymorphic@UWithExportTag@@@@QEAAAEAU0@AEBU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$Polymorphic@UWithExportTag@@@@QEAAAEAU0@$$QEAU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??0?$Polymorphic@UWithExportTag@@@@QEAA@XZ"
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??0?$Polymorphic@UWithExportTag@@@@QEAA@AEBU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??0?$Polymorphic@UWithExportTag@@@@QEAA@$$QEAU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} void @"?to_be_exported@?$Polymorphic@UWithExportTag@@@@UEAAXXZ"
-// GNU: define weak_odr dso_local dllexport{{.*}} ptr @_ZN11PolymorphicI13WithExportTagEaSERKS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} ptr @_ZN11PolymorphicI13WithExportTagEaSEOS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN11PolymorphicI13WithExportTagEC2Ev
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN11PolymorphicI13WithExportTagEC1Ev
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN11PolymorphicI13WithExportTagEC2ERKS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN11PolymorphicI13WithExportTagEC1ERKS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN11PolymorphicI13WithExportTagEC2EOS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN11PolymorphicI13WithExportTagEC1EOS1_
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN11PolymorphicI13WithExportTagE14to_be_exportedEv
 template struct __declspec(dllexport) Polymorphic<WithExportTag>;
+// MSC-DAG: @"??_7?$Polymorphic@UWithExportTag@@@@6B@" = dllexport unnamed_addr
+// GNU-DAG: @_ZTV11PolymorphicI13WithExportTagE = weak_odr dso_local dllexport unnamed_addr
 
-// MSC: define weak_odr dso_local{{.*}} void @"?to_be_exported@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ"
-// GNU: define weak_odr dso_local{{.*}} void @_ZN11PolymorphicI9NoAttrTagE14to_be_exportedEv
+// MSC-DAG: define weak_odr dso_local dllexport void @"?noAttrVirtualMethod@?$Polymorphic@UWithExportTag@@@@UEAAXXZ"
+// GNU-DAG: define weak_odr dso_local dllexport void @_ZN11PolymorphicI13WithExportTagE19noAttrVirtualMethodEv
+
+// MSC-DAG: define linkonce_odr dso_local void @"?excludedVirtualMethod@?$Polymorphic@UWithExportTag@@@@UEAAXXZ"
+// GNU-DAG: define linkonce_odr dso_local void @_ZN11PolymorphicI13WithExportTagE21excludedVirtualMethodEv
+
+// MSC-DAG: define linkonce_odr dso_local void @"?excludedExportedVirtualMethod@?$Polymorphic@UWithExportTag@@@@UEAAXXZ"
+// GNU-DAG: define linkonce_odr dso_local void @_ZN11PolymorphicI13WithExportTagE29excludedExportedVirtualMethodEv
+
 template struct Polymorphic<NoAttrTag>;
+// MSC-DAG: @"??_7?$Polymorphic@UNoAttrTag@@@@6B@" = unnamed_addr
+// GNU-DAG: @_ZTV11PolymorphicI9NoAttrTagE = weak_odr dso_local unnamed_addr
 
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$ExportWholeTemplate@UImplicitTag@@@@QEAAAEAU0@AEBU0@@Z"
-// MSC: define weak_odr dso_local dllexport{{.*}} ptr @"??4?$ExportWholeTemplate@UImplicitTag@@@@QEAAAEAU0@$$QEAU0@@Z"
+// MSC-DAG: define weak_odr dso_local void @"?noAttrVirtualMethod@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ"
+// GNU-DAG: define weak_odr dso_local void @_ZN11PolymorphicI9NoAttrTagE19noAttrVirtualMethodEv
 
-void use() {
-  BasicCase<WithExportTag> c;
+// MSC-DAG: define linkonce_odr dso_local void @"?excludedVirtualMethod@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ"
+// GNU-DAG: define linkonce_odr dso_local void @_ZN11PolymorphicI9NoAttrTagE21excludedVirtualMethodEv
 
-  // MSC: call void @"?to_be_memberwise_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
-  // GNU: call void @_ZN9BasicCaseI13WithExportTagE25to_be_memberwise_exportedEv
-  c.to_be_memberwise_exported(); // implicitly instantiated here
+// MSC-DAG: define linkonce_odr dso_local void @"?excludedExportedVirtualMethod@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ"
+// GNU-DAG: define linkonce_odr dso_local void @_ZN11PolymorphicI9NoAttrTagE29excludedExportedVirtualMethodEv
 
-  // MSC: call void @"?not_to_be_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
-  // GNU: call void @_ZN9BasicCaseI13WithExportTagE18not_to_be_exportedEv
-  c.not_to_be_exported(); // implicitly instantiated here
+void usePolymorphic() {
+  new Polymorphic<ImplicitTag>();
+  // MSC-DAG: @"??_7?$Polymorphic@UImplicitTag@@@@6B@" = unnamed_addr
+  // GNU-DAG: @_ZTV11PolymorphicI11ImplicitTagE = linkonce_odr dso_local unnamed_addr
 
-  ExportWholeTemplate<NoAttrTag> di;
+  // MSC-DAG: define linkonce_odr dso_local void @"?noAttrVirtualMethod@?$Polymorphic@UImplicitTag@@@@UEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN11PolymorphicI11ImplicitTagE19noAttrVirtualMethodEv
 
-  // MSC: call void @"?to_be_exported_iff_no_explicit_instantiation@?$ExportWholeTemplate@UNoAttrTag@@@@QEAAXXZ"
-  // GNU: call void @_ZN19ExportWholeTemplateI9NoAttrTagE44to_be_exported_iff_no_explicit_instantiationEv
-  di.to_be_exported_iff_no_explicit_instantiation(); // implicitly instantiated here
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedVirtualMethod@?$Polymorphic@UImplicitTag@@@@UEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN11PolymorphicI11ImplicitTagE21excludedVirtualMethodEv
 
-  ExportWholeTemplate<ImplicitTag> dj;
-
-  // MSC: call void @"?to_be_exported_iff_no_explicit_instantiation@?$ExportWholeTemplate@UImplicitTag@@@@QEAAXXZ"
-  // GNU: call void @_ZN19ExportWholeTemplateI11ImplicitTagE44to_be_exported_iff_no_explicit_instantiationEv
-  dj.to_be_exported_iff_no_explicit_instantiation(); // implicitly instantiated here
+  // MSC-DAG: define linkonce_odr dso_local void @"?excludedExportedVirtualMethod@?$Polymorphic@UImplicitTag@@@@UEAAXXZ"
+  // GNU-DAG: define linkonce_odr dso_local void @_ZN11PolymorphicI11ImplicitTagE29excludedExportedVirtualMethodEv
 }
 
-// MSC: define weak_odr dso_local dllexport{{.*}} void @"?to_be_memberwise_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
-// GNU: define weak_odr dso_local dllexport{{.*}} void @_ZN9BasicCaseI13WithExportTagE25to_be_memberwise_exportedEv
+/// Test that the DLL attrribute wins over the exclude attribute on a
+/// non-template context.
+struct NonTemplateClass {
+  EXCLUDE_ATTR __declspec(dllexport) void excludedExportedMethod();
+};
 
-// MSC: define linkonce_odr dso_local void @"?not_to_be_exported@?$BasicCase@UWithExportTag@@@@QEAAXXZ"
-// GNU: define linkonce_odr dso_local void @_ZN9BasicCaseI13WithExportTagE18not_to_be_exportedEv
+void NonTemplateClass::excludedExportedMethod() {}
+// MSC-DAG: define dso_local dllexport void @"?excludedExportedMethod@NonTemplateClass@@QEAAXXZ"
+// GNU-DAG: define dso_local dllexport void @_ZN16NonTemplateClass22excludedExportedMethodEv
 
-// MSC: define linkonce_odr dso_local void @"?to_be_exported_iff_no_explicit_instantiation@?$ExportWholeTemplate@UNoAttrTag@@@@QEAAXXZ"
-// MSC: define weak_odr dso_local dllexport void @"?to_be_exported_iff_no_explicit_instantiation@?$ExportWholeTemplate@UImplicitTag@@@@QEAAXXZ"
-// GNU: define linkonce_odr dso_local void @_ZN19ExportWholeTemplateI9NoAttrTagE44to_be_exported_iff_no_explicit_instantiationEv
-// GNU: define weak_odr dso_local dllexport void @_ZN19ExportWholeTemplateI11ImplicitTagE44to_be_exported_iff_no_explicit_instantiationEv
+/// The same, but exporting whole class.
+struct __declspec(dllexport) NonTemplateExportedClass {
+  EXCLUDE_ATTR void excludedMethod();
+};
 
-// MSC: define linkonce_odr dso_local void @"?to_be_instantiated@?$Polymorphic@UWithExportTag@@@@UEAAXXZ"
-// MSC: define weak_odr dso_local dllexport void @"?to_be_memberwise_exported@?$Polymorphic@UWithExportTag@@@@UEAAXXZ"
-// GNU: define linkonce_odr dso_local void @_ZN11PolymorphicI13WithExportTagE18to_be_instantiatedEv
-// GNU: define weak_odr dso_local dllexport void @_ZN11PolymorphicI13WithExportTagE25to_be_memberwise_exportedEv
-
-// MSC: define linkonce_odr dso_local void @"?to_be_instantiated@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ"
-// MSC: define weak_odr dso_local dllexport void @"?to_be_memberwise_exported@?$Polymorphic@UNoAttrTag@@@@UEAAXXZ"
-// GNU: define linkonce_odr dso_local void @_ZN11PolymorphicI9NoAttrTagE18to_be_instantiatedEv
-// GNU: define weak_odr dso_local dllexport void @_ZN11PolymorphicI9NoAttrTagE25to_be_memberwise_exportedEv
+void NonTemplateExportedClass::excludedMethod() {}
+// MSC-DAG: define dso_local dllexport void @"?excludedMethod@NonTemplateExportedClass@@QEAAXXZ"
+// GNU-DAG: define dso_local dllexport void @_ZN24NonTemplateExportedClass14excludedMethodEv
