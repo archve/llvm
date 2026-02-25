@@ -232,6 +232,15 @@ void AArch64MCAsmInfoELF::printSpecifierExpr(
     raw_ostream &OS, const MCSpecifierExpr &Expr) const {
   if (auto *AE = dyn_cast<AArch64AuthMCExpr>(&Expr))
     return AE->print(OS, this);
+
+  // Handle DTPREL
+  if (Expr.getSpecifier() == AArch64::S_DTPREL) {
+    OS << "%dtprel(";
+    printExpr(OS, *Expr.getSubExpr());
+    OS << ")";
+    return;
+  }
+
   OS << AArch64::getSpecifierName(Expr.getSpecifier());
   printExpr(OS, *Expr.getSubExpr());
 }
