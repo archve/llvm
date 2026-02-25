@@ -7378,8 +7378,11 @@ ExprResult SemaOpenMP::ActOnOpenMPCall(ExprResult Call, Scope *Scope,
           break;
       }
       VarDecl *VD = DRE ? dyn_cast<VarDecl>(DRE->getDecl()) : nullptr;
-      if (VD && !VD->hasAttr<OMPTargetIndirectCallAttr>())
+      if (VD && !VD->hasAttr<OMPTargetIndirectCallAttr>()) {
         VD->addAttr(OMPTargetIndirectCallAttr::CreateImplicit(getASTContext()));
+        if (ASTMutationListener *ML = getASTContext().getASTMutationListener())
+          ML->DeclarationMarkedOpenMPIndirectCall(VD);
+      }
     }
 
     return Call;
