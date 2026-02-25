@@ -1394,39 +1394,28 @@ public:
 
   void tryToEnablePartialAliasMasking() {
     assert(foldTailByMasking() && "Expected tail folding to be enabled!");
-    assert(!IsPartialAliasMaskingEnabled &&
-           "Partial alias masking already checked!");
+    // Note: FixedOrderRecurrences are not supported yet as we cannot handle
+    // the required `splice.right` with the alias-mask.
     if (!ForcePartialAliasingVectorization ||
-        !Legal->getFixedOrderRecurrences().empty()) {
-      // Note: FixedOrderRecurrences are not supported yet as we cannot handle
-      // the required `splice.right` with the alias-mask.
-      IsPartialAliasMaskingEnabled = false;
+        !Legal->getFixedOrderRecurrences().empty())
       return;
-    }
+
     const RuntimePointerChecking *Checks = Legal->getRuntimePointerChecking();
-    if (!Checks) {
-      // Runtime checks not needed for this loop (no alias mask required).
-      IsPartialAliasMaskingEnabled = false;
+    if (!Checks)
       return;
-    }
+
     if (auto DiffChecks = Checks->getDiffChecks()) {
       // We have diff checks. We can use an alias mask.
       IsPartialAliasMaskingEnabled = !DiffChecks->empty();
-      return;
     }
-    // Runtime checks are not diff checks (can't be replaced with alias mask).
-    IsPartialAliasMaskingEnabled = false;
   }
 
   void disablePartialAliasMaskingIfEnabled() {
-    if (IsPartialAliasMaskingEnabled)
-      IsPartialAliasMaskingEnabled = false;
+    IsPartialAliasMaskingEnabled = false;
   }
 
   /// Returns true if all loop blocks should have partial aliases masked.
-  bool maskPartialAliasing() const {
-    return IsPartialAliasMaskingEnabled.value_or(false);
-  }
+  bool maskPartialAliasing() const { return IsPartialAliasMaskingEnabled; }
 
   /// Returns true if the use of wide lane masks is requested and the loop is
   /// using tail-folding with a lane mask for control flow.
@@ -1653,8 +1642,8 @@ private:
   std::optional<std::pair<TailFoldingStyle, TailFoldingStyle>>
       ChosenTailFoldingStyle;
 
-  /// true if partial alias masking is enabled (nullopt = undecided).
-  std::optional<bool> IsPartialAliasMaskingEnabled;
+  /// True if partial alias masking is enabled.
+  bool IsPartialAliasMaskingEnabled = false;
 
   /// true if scalable vectorization is supported and enabled.
   std::optional<bool> IsScalableVectorizationAllowed;
