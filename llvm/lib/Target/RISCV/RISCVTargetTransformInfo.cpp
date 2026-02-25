@@ -2303,6 +2303,13 @@ InstructionCost RISCVTTIImpl::getCmpSelInstrCost(
 
   std::pair<InstructionCost, MVT> LT = getTypeLegalizationCost(ValTy);
   if (Opcode == Instruction::Select && ValTy->isVectorTy()) {
+    if (ValTy->getScalarType()->isFloatingPointTy() &&
+        ((ValTy->getScalarSizeInBits() == 16 && !ST->hasVInstructionsF16()) ||
+         (ValTy->getScalarSizeInBits() == 32 && !ST->hasVInstructionsF32()) ||
+         (ValTy->getScalarSizeInBits() == 64 && !ST->hasVInstructionsF64()))) {
+      return BaseT::getCmpSelInstrCost(Opcode, ValTy, CondTy, VecPred, CostKind,
+                                       Op1Info, Op2Info, I);
+    }
     if (CondTy->isVectorTy()) {
       if (ValTy->getScalarSizeInBits() == 1) {
         // vmandn.mm v8, v8, v9
