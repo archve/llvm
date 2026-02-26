@@ -292,11 +292,12 @@ llvm::StringRef ScriptInterpreterPython::GetPluginDescriptionStatic() {
 void ScriptInterpreterPython::Initialize() {
   static llvm::once_flag g_once_flag;
   llvm::call_once(g_once_flag, []() {
-    PluginManager::RegisterPlugin(GetPluginNameStatic(),
-                                  GetPluginDescriptionStatic(),
-                                  lldb::eScriptLanguagePython,
-                                  ScriptInterpreterPythonImpl::CreateInstance,
-                                  ScriptInterpreterPythonImpl::GetPythonDir);
+    PluginManager::RegisterPlugin(
+        GetPluginNameStatic(), GetPluginDescriptionStatic(),
+        lldb::eScriptLanguagePython,
+        ScriptInterpreterPythonImpl::CreateInstance,
+        ScriptInterpreterPythonImpl::GetPythonDir,
+        ScriptInterpreterPython::GetSharedLibraryDirectoryHelper);
     ScriptInterpreterPythonImpl::Initialize();
   });
   ScriptInterpreterPythonInterfaces::Initialize();

@@ -1318,16 +1318,19 @@ PluginManager::GetRegisterTypeBuilder(Target &target) {
 
 struct ScriptInterpreterInstance
     : public PluginInstance<ScriptInterpreterCreateInstance> {
-  ScriptInterpreterInstance(llvm::StringRef name, llvm::StringRef description,
-                            CallbackType create_callback,
-                            lldb::ScriptLanguage language,
-                            ScriptInterpreterGetPath get_path_callback)
+  ScriptInterpreterInstance(
+      llvm::StringRef name, llvm::StringRef description,
+      CallbackType create_callback, lldb::ScriptLanguage language,
+      ScriptInterpreterGetPath get_path_callback,
+      ScriptInterpreterGetShlibDirHelper get_shlib_dir_helper)
       : PluginInstance<ScriptInterpreterCreateInstance>(name, description,
                                                         create_callback),
-        language(language), get_path_callback(get_path_callback) {}
+        language(language), get_path_callback(get_path_callback),
+        get_shlib_dir_helper(get_shlib_dir_helper) {}
 
   lldb::ScriptLanguage language = lldb::eScriptLanguageNone;
   ScriptInterpreterGetPath get_path_callback = nullptr;
+  ScriptInterpreterGetShlibDirHelper get_shlib_dir_helper = nullptr;
 };
 
 typedef PluginInstances<ScriptInterpreterInstance> ScriptInterpreterInstances;
@@ -1341,9 +1344,11 @@ bool PluginManager::RegisterPlugin(
     llvm::StringRef name, llvm::StringRef description,
     lldb::ScriptLanguage script_language,
     ScriptInterpreterCreateInstance create_callback,
-    ScriptInterpreterGetPath get_path_callback) {
+    ScriptInterpreterGetPath get_path_callback,
+    ScriptInterpreterGetShlibDirHelper get_shlib_dir_helper) {
   return GetScriptInterpreterInstances().RegisterPlugin(
-      name, description, create_callback, script_language, get_path_callback);
+      name, description, create_callback, script_language, get_path_callback,
+      get_shlib_dir_helper);
 }
 
 bool PluginManager::UnregisterPlugin(
@@ -1382,6 +1387,16 @@ FileSpec PluginManager::GetScriptInterpreterLibraryPath(
       return instance.get_path_callback();
   }
   return FileSpec();
+}
+
+HostInfo::SharedLibraryDirectoryHelper *
+PluginManager::GetSharedLibraryDirectoryHelper() {
+  const auto instances = GetScriptInterpreterInstances().GetSnapshot();
+  for (const auto &instance : instances) {
+    if (instance.get_shlib_dir_helper)
+      return instance.get_shlib_dir_helper();
+  }
+  return nullptr;
 }
 
 #pragma mark SyntheticFrameProvider

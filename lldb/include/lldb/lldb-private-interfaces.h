@@ -88,6 +88,8 @@ typedef lldb::RegisterTypeBuilderSP (*RegisterTypeBuilderCreateInstance)(
 typedef lldb::ScriptInterpreterSP (*ScriptInterpreterCreateInstance)(
     Debugger &debugger);
 typedef FileSpec (*ScriptInterpreterGetPath)();
+typedef void (*SharedLibraryDirectoryHelperFn)(FileSpec &);
+typedef SharedLibraryDirectoryHelperFn (*ScriptInterpreterGetShlibDirHelper)();
 typedef llvm::Expected<lldb::SyntheticFrameProviderSP> (
     *ScriptedFrameProviderCreateInstance)(
     lldb::StackFrameListSP input_frames,
