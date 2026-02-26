@@ -184,6 +184,7 @@ private:
 
   bool parseDataExpr(const MCExpr *&Res) override;
   bool parseAuthExpr(const MCExpr *&Res, SMLoc &EndLoc);
+  bool parsePercentRelocExpr(const MCExpr *&Res, SMLoc &EndLoc);
 
   bool parseDirectiveArch(SMLoc L);
   bool parseDirectiveArchExtension(SMLoc L);
@@ -4658,6 +4659,7 @@ bool AArch64AsmParser::parseSymbolicImmVal(const MCExpr *&ImmVal) {
                   .Case("prel_g1_nc", AArch64::S_PREL_G1_NC)
                   .Case("prel_g0", AArch64::S_PREL_G0)
                   .Case("prel_g0_nc", AArch64::S_PREL_G0_NC)
+                  .Case("dtprel", AArch64::S_DTPREL)
                   .Case("dtprel_g2", AArch64::S_DTPREL_G2)
                   .Case("dtprel_g1", AArch64::S_DTPREL_G1)
                   .Case("dtprel_g1_nc", AArch64::S_DTPREL_G1_NC)
@@ -8453,11 +8455,26 @@ bool AArch64AsmParser::parseDirectiveAeabiAArch64Attr(SMLoc L) {
 }
 
 bool AArch64AsmParser::parseDataExpr(const MCExpr *&Res) {
+  MCAsmParser &Parser = getParser();
+  SMLoc StartLoc = getLoc();
   SMLoc EndLoc;
+
+  if (getLexer().is(AsmToken::Percent)) {
+    Lex(); // eat %
+
+    if (getLexer().getKind() != AsmToken::Identifier)
+      return Error(StartLoc, "expected identifier after '%'");
+
+    StringRef Identifier = getLexer().getTok().getIdentifier();
+    Lex(); // eat identifier
+
+    if (Identifier == "dtprel")
+      return parsePercentRelocExpr(Res, EndLoc);
+    return false;
+  }
 
   if (getParser().parseExpression(Res))
     return true;
-  MCAsmParser &Parser = getParser();
   if (!parseOptionalToken(AsmToken::At))
     return false;
   if (getLexer().getKind() != AsmToken::Identifier)
@@ -8479,6 +8496,8 @@ bool AArch64AsmParser::parseDataExpr(const MCExpr *&Res) {
       Spec = AArch64::S_GOTPCREL;
     else if (Identifier == "plt")
       Spec = AArch64::S_PLT;
+    else if (Identifier == "dtprel")
+      Spec = AArch64::S_DTPREL;
     else if (Identifier == "funcinit")
       Spec = AArch64::S_FUNCINIT;
   }
@@ -8503,6 +8522,29 @@ bool AArch64AsmParser::parseDataExpr(const MCExpr *&Res) {
       return true;
     Res = MCBinaryExpr::create(*Opcode, Res, Term, getContext(), Res->getLoc());
   }
+  return false;
+}
+
+bool AArch64AsmParser::parsePercentRelocExpr(const MCExpr *&Res,
+                                             SMLoc &EndLoc) {
+  SMLoc StartLoc = getLoc();
+  if (parseToken(AsmToken::LParen, "expected '('"))
+    return true;
+
+  const MCExpr *Inner;
+  if (getParser().parseExpression(Inner))
+    return true;
+
+  EndLoc = getParser().getTok().getEndLoc();
+
+  if (parseToken(AsmToken::RParen, "expected ')'"))
+    return true;
+
+  auto *SymRef = dyn_cast<MCSymbolRefExpr>(Inner);
+  if (!SymRef)
+    return Error(StartLoc, "expected symbol inside %operator()");
+
+  Res = MCSpecifierExpr::create(Inner, AArch64::S_DTPREL, getContext());
   return false;
 }
 
