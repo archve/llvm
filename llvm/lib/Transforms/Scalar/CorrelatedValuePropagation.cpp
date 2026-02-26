@@ -334,8 +334,14 @@ static bool constantFoldCmp(CmpInst *Cmp, LazyValueInfo *LVI) {
     return false;
 
   ++NumCmps;
-  Cmp->replaceAllUsesWith(Res);
-  Cmp->eraseFromParent();
+  Cmp->replaceUsesWithIf(Res, [](Use &use) {
+    if (auto *intrin = dyn_cast<IntrinsicInst>(use.getUser())) {
+      return !intrin->isAssumeLikeIntrinsic();
+    }
+    return true;
+  });
+  if (Cmp->use_empty())
+    Cmp->eraseFromParent();
   return true;
 }
 
