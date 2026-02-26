@@ -77,8 +77,7 @@ struct HostInfoBaseFields {
 static HostInfoBaseFields *g_fields = nullptr;
 static HostInfoBase::SharedLibraryDirectoryHelper *g_shlib_dir_helper = nullptr;
 
-void HostInfoBase::Initialize(SharedLibraryDirectoryHelper *helper) {
-  g_shlib_dir_helper = helper;
+void HostInfoBase::Initialize() {
   g_fields = new HostInfoBaseFields();
   LogChannelSystem::Initialize();
 }
@@ -267,6 +266,11 @@ bool HostInfoBase::ComputePathRelativeToLibrary(FileSpec &file_spec,
   LLDB_LOG(log, "Derived the path as: {0}", raw_path);
   file_spec.SetDirectory(raw_path);
   return (bool)file_spec.GetDirectory();
+}
+
+void HostInfoBase::SetSharedLibraryDirectoryHelper(
+    SharedLibraryDirectoryHelper *helper) {
+  g_shlib_dir_helper = helper;
 }
 
 bool HostInfoBase::ComputeSharedLibraryDirectory(FileSpec &file_spec) {

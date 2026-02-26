@@ -12,6 +12,7 @@
 #include "lldb/Breakpoint/BreakpointOptions.h"
 #include "lldb/Core/IOHandler.h"
 #include "lldb/Core/StructuredDataImpl.h"
+#include "lldb/Host/HostInfo.h"
 #include "lldb/Interpreter/ScriptInterpreter.h"
 #include "lldb/lldb-private.h"
 
@@ -48,6 +49,10 @@ public:
   static llvm::StringRef GetPluginDescriptionStatic();
   static FileSpec GetPythonDir();
   static void SharedLibraryDirectoryHelper(FileSpec &this_file);
+  static HostInfo::SharedLibraryDirectoryHelper *
+  GetSharedLibraryDirectoryHelper() {
+    return &ScriptInterpreterPython::SharedLibraryDirectoryHelper;
+  }
 
 protected:
   static void ComputePythonDirForApple(llvm::SmallVectorImpl<char> &path);

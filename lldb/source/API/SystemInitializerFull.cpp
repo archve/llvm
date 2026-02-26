@@ -32,22 +32,9 @@
 #define LLDB_PLUGIN(p) LLDB_PLUGIN_DECLARE(p)
 #include "Plugins/Plugins.def"
 
-#if LLDB_ENABLE_PYTHON
-#include "Plugins/ScriptInterpreter/Python/ScriptInterpreterPython.h"
-
-constexpr lldb_private::HostInfo::SharedLibraryDirectoryHelper
-    *g_shlib_dir_helper =
-        lldb_private::ScriptInterpreterPython::SharedLibraryDirectoryHelper;
-
-#else
-constexpr lldb_private::HostInfo::SharedLibraryDirectoryHelper
-    *g_shlib_dir_helper = nullptr;
-#endif
-
 using namespace lldb_private;
 
-SystemInitializerFull::SystemInitializerFull()
-    : SystemInitializerCommon(g_shlib_dir_helper) {}
+SystemInitializerFull::SystemInitializerFull() : SystemInitializerCommon() {}
 SystemInitializerFull::~SystemInitializerFull() = default;
 
 llvm::Error SystemInitializerFull::Initialize() {
@@ -74,6 +61,11 @@ llvm::Error SystemInitializerFull::Initialize() {
 
   // Scan for any system or user LLDB plug-ins.
   PluginManager::Initialize();
+
+  // Set the shared library directory helper in the Host plugin. This needs to
+  // happen after the script interpreter plugins have been initialized.
+  HostInfo::SetSharedLibraryDirectoryHelper(
+      PluginManager::GetSharedLibraryDirectoryHelper());
 
   // The process settings need to know about installed plug-ins, so the
   // Settings must be initialized AFTER PluginManager::Initialize is called.
