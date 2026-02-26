@@ -2807,6 +2807,7 @@ void OmpAttributeVisitor::CreateImplicitSymbols(
   // OMP 5.2 5.1.1 - Variables Referenced in a Construct
   Symbol *lastDeclSymbol = nullptr;
   Symbol::Flags prevDSA;
+  bool checkDefaultNone = false;
   for (int dirDepth{0}; dirDepth < (int)dirContext_.size(); ++dirDepth) {
     DirContext &dirContext = dirContext_[dirDepth];
     Symbol::Flags dsa;
@@ -2826,6 +2827,9 @@ void OmpAttributeVisitor::CreateImplicitSymbols(
         }
       }
     }
+
+    checkDefaultNone = checkDefaultNone |
+        (dsa.none() && dirContext.defaultDSA == Symbol::Flag::OmpNone);
 
     // When handling each implicit rule for a given symbol, one of the
     // following actions may be taken:
@@ -2893,6 +2897,40 @@ void OmpAttributeVisitor::CreateImplicitSymbols(
     LLVM_DEBUG(llvm::dbgs()
         << "HasStaticStorageDuration(" << symbol->name() << "):\n");
 
+    if (checkDefaultNone) {
+      if (dsa.test(Symbol::Flag::OmpPrivate)) {
+        checkDefaultNone = false;
+      } else if (dsa.any()) {
+        if (symbol->GetUltimate().test(Symbol::Flag::CrayPointee)) {
+          std::string crayPtrName{
+              semantics::GetCrayPointer(*symbol).name().ToString()};
+          if (!IsObjectWithDSA(*currScope().FindSymbol(crayPtrName))) {
+            context_.Say(dirContext.directiveSource,
+                "The DEFAULT(NONE) clause requires that the Cray Pointer '%s' must be listed in a data-sharing attribute clause"_err_en_US,
+                crayPtrName);
+          }
+        } else {
+          context_.Say(dirContext.directiveSource,
+              "The DEFAULT(NONE) clause requires that '%s' must be listed in a data-sharing attribute clause"_err_en_US,
+              symbol->name());
+        }
+      } else if (dirDepth == (int)dirContext_.size() - 1) {
+        if (symbol->GetUltimate().test(Symbol::Flag::CrayPointee)) {
+          std::string crayPtrName{
+              semantics::GetCrayPointer(*symbol).name().ToString()};
+          if (!IsObjectWithDSA(*currScope().FindSymbol(crayPtrName))) {
+            context_.Say(name.source,
+                "The DEFAULT(NONE) clause requires that the Cray Pointer '%s' must be listed in a data-sharing attribute clause"_err_en_US,
+                crayPtrName);
+          }
+        } else {
+          context_.Say(name.source,
+              "The DEFAULT(NONE) clause requires that '%s' must be listed in a data-sharing attribute clause"_err_en_US,
+              symbol->name());
+        }
+      }
+    }
+
     if (dsa.any()) {
       if (parallelDir || taskGenDir || teamsDir) {
         Symbol *prevDeclSymbol{lastDeclSymbol};
@@ -2922,25 +2960,6 @@ void OmpAttributeVisitor::CreateImplicitSymbols(
     //      don't mark its symbols with OmpImplicit either.
     //      Ideally, lowering should be changed and all implicit symbols
     //      should be marked with OmpImplicit.
-
-    if (dirContext.defaultDSA == Symbol::Flag::OmpNone) {
-      if (!symbol->GetUltimate().test(Symbol::Flag::OmpThreadprivate) &&
-          !symbol->test(Symbol::Flag::OmpPrivate)) {
-        if (symbol->GetUltimate().test(Symbol::Flag::CrayPointee)) {
-          std::string crayPtrName{
-              semantics::GetCrayPointer(*symbol).name().ToString()};
-          if (!IsObjectWithDSA(*currScope().FindSymbol(crayPtrName))) {
-            context_.Say(name.source,
-                "The DEFAULT(NONE) clause requires that the Cray Pointer '%s' must be listed in a data-sharing attribute clause"_err_en_US,
-                crayPtrName);
-          }
-        } else {
-          context_.Say(name.source,
-              "The DEFAULT(NONE) clause requires that '%s' must be listed in a data-sharing attribute clause"_err_en_US,
-              symbol->name());
-        }
-      }
-    }
 
     if (dirContext.defaultDSA == Symbol::Flag::OmpPrivate ||
         dirContext.defaultDSA == Symbol::Flag::OmpFirstPrivate ||
