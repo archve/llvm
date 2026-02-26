@@ -722,6 +722,34 @@ std::optional<Instruction *>
 GCNTTIImpl::instCombineIntrinsic(InstCombiner &IC, IntrinsicInst &II) const {
   Intrinsic::ID IID = II.getIntrinsicID();
   switch (IID) {
+  case Intrinsic::amdgcn_implicitarg_ptr: {
+    // Not checking calling function's "amdgpu-no-implicitarg-ptr" attribute
+    // under the assumption that a call to this intrinsic is not present with
+    // that attribute.
+    uint64_t ImplicitArgBytes = ST->getImplicitArgNumBytes(*II.getFunction());
+
+    uint64_t CurrentOrNullBytes =
+        II.getAttributes().getRetDereferenceableOrNullBytes();
+    if (CurrentOrNullBytes != 0) {
+      uint64_t NewBytes = std::max(CurrentOrNullBytes, ImplicitArgBytes);
+      if (NewBytes != CurrentOrNullBytes) {
+        II.addRetAttr(Attribute::getWithDereferenceableOrNullBytes(
+            II.getContext(), NewBytes));
+        return &II;
+      }
+      return std::nullopt;
+    }
+
+    uint64_t CurrentBytes = II.getAttributes().getRetDereferenceableBytes();
+    uint64_t NewBytes = std::max(CurrentBytes, ImplicitArgBytes);
+    if (NewBytes != CurrentBytes) {
+      II.addRetAttr(
+          Attribute::getWithDereferenceableBytes(II.getContext(), NewBytes));
+      return &II;
+    }
+
+    return std::nullopt;
+  }
   case Intrinsic::amdgcn_rcp: {
     Value *Src = II.getArgOperand(0);
     if (isa<PoisonValue>(Src))
