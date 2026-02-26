@@ -130,14 +130,14 @@ func.func @func_with_ops(f32) {
 
 func.func @func_with_ops(f32) {
 ^bb0(%a : f32):
-  // expected-error@+1 {{'arith.addi' op operand #0 must be signless-integer-like}}
+  // expected-error@+1 {{'arith.addi' op operand #0 must be signless-non-zero-bitwidth-integer-like}}
   %sf = arith.addi %a, %a : f32
 }
 
 // -----
 
 func.func @func_with_ops(%a: f32) {
-  // expected-error@+1 {{'arith.addui_extended' op operand #0 must be signless-integer-like}}
+  // expected-error@+1 {{'arith.addui_extended' op operand #0 must be signless-non-zero-bitwidth-integer-like}}
   %r:2 = arith.addui_extended %a, %a : f32, i32
   return
 }
@@ -202,7 +202,7 @@ func.func @func_with_ops(i32, i32) {
 // Integer comparisons are not recognized for float types.
 func.func @func_with_ops(f32, f32) {
 ^bb0(%a : f32, %b : f32):
-  %r = arith.cmpi eq, %a, %b : f32 // expected-error {{'lhs' must be signless-integer-like, but got 'f32'}}
+  %r = arith.cmpi eq, %a, %b : f32 // expected-error {{'lhs' must be signless-non-zero-bitwidth-integer-like, but got 'f32'}}
 }
 
 // -----
@@ -242,7 +242,7 @@ func.func @func_with_ops() {
 // -----
 
 func.func @invalid_cmp_shape(%idx : () -> ()) {
-  // expected-error@+1 {{'lhs' must be signless-integer-like, but got '() -> ()'}}
+  // expected-error@+1 {{'lhs' must be signless-non-zero-bitwidth-integer-like, but got '() -> ()'}}
   %cmp = arith.cmpi eq, %idx, %idx : () -> ()
 
 // -----
@@ -876,4 +876,30 @@ func.func @select_vector_condition_scalar_operands(%arg0: vector<1xi1>, %arg1: i
   // expected-error @+1 {{'arith.select' op failed to verify that condition is signless i1 or has matching shape}}
   %0 = arith.select %arg0, %arg1, %arg1 : vector<1xi1>, i32
   return
+}
+
+// -----
+
+// Verify that i0 (zero-bitwidth integer) is rejected by arith integer ops.
+
+func.func @addi_i0(%a: i0, %b: i0) -> i0 {
+  // expected-error @+1 {{'arith.addi' op operand #0 must be signless-non-zero-bitwidth-integer-like, but got 'i0'}}
+  %0 = arith.addi %a, %b : i0
+  return %0 : i0
+}
+
+// -----
+
+func.func @addi_vector_i0(%a: vector<4xi0>, %b: vector<4xi0>) -> vector<4xi0> {
+  // expected-error @+1 {{'arith.addi' op operand #0 must be signless-non-zero-bitwidth-integer-like, but got 'vector<4xi0>'}}
+  %0 = arith.addi %a, %b : vector<4xi0>
+  return %0 : vector<4xi0>
+}
+
+// -----
+
+func.func @trunci_to_i0(%a: i32) -> i0 {
+  // expected-error @+1 {{'arith.trunci' op result #0 must be signless-fixed-width-integer-like, but got 'i0'}}
+  %0 = arith.trunci %a : i32 to i0
+  return %0 : i0
 }
