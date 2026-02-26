@@ -1306,6 +1306,7 @@ public:
     CIRGenFunction::ConditionalEvaluation eval(cgf);
 
     mlir::Value lhsCondV = cgf.evaluateExprAsBool(e->getLHS());
+
     auto resOp = cir::TernaryOp::create(
         builder, loc, lhsCondV, /*trueBuilder=*/
         [&](mlir::OpBuilder &b, mlir::Location loc) {
@@ -1313,12 +1314,30 @@ public:
                                                 b.getInsertionBlock()};
           cgf.curLexScope->setAsTernary();
           mlir::Value res = cgf.evaluateExprAsBool(e->getRHS());
+
+          mlir::Value cleanupScopeTmpAlloca;
+          bool requiresCleanups = lexScope.requiresCleanups();
+          if (requiresCleanups) {
+            {
+              mlir::OpBuilder::InsertionGuard guard(builder);
+              builder.setInsertionPointToStart(
+                  res.getParentBlock()->getParentOp()->getBlock());
+
+              cleanupScopeTmpAlloca = builder.createAlloca(
+                  loc, builder.getPointerTo(builder.getBoolTy()),
+                  builder.getBoolTy(), "cleanup.scope.tmp",
+                  clang::CharUnits::One());
+            }
+
+            cir::StoreOp::create(builder, loc, res, cleanupScopeTmpAlloca,
+                                 /*is_volatile=*/false, {}, {}, {});
+          }
+
           lexScope.forceCleanup();
+
+          if (requiresCleanups)
+            res = cir::LoadOp::create(builder, loc, cleanupScopeTmpAlloca);
           cir::YieldOp::create(b, loc, res);
-          if (res.getParentBlock() != builder.getInsertionBlock())
-            cgf.cgm.errorNYI(
-                e->getSourceRange(),
-                "ScalarExprEmitter: VisitBinLAnd ternary with cleanup");
         },
         /*falseBuilder*/
         [&](mlir::OpBuilder &b, mlir::Location loc) {
@@ -1355,6 +1374,7 @@ public:
     CIRGenFunction::ConditionalEvaluation eval(cgf);
 
     mlir::Value lhsCondV = cgf.evaluateExprAsBool(e->getLHS());
+
     auto resOp = cir::TernaryOp::create(
         builder, loc, lhsCondV, /*trueBuilder=*/
         [&](mlir::OpBuilder &b, mlir::Location loc) {
@@ -1369,13 +1389,32 @@ public:
           CIRGenFunction::LexicalScope lexScope{cgf, loc,
                                                 b.getInsertionBlock()};
           cgf.curLexScope->setAsTernary();
+
           mlir::Value res = cgf.evaluateExprAsBool(e->getRHS());
+
+          mlir::Value cleanupScopeTmpAlloca;
+          bool requiresCleanups = lexScope.requiresCleanups();
+          if (requiresCleanups) {
+            {
+              mlir::OpBuilder::InsertionGuard guard(builder);
+              builder.setInsertionPointToStart(
+                  res.getParentBlock()->getParentOp()->getBlock());
+
+              cleanupScopeTmpAlloca = builder.createAlloca(
+                  loc, builder.getPointerTo(builder.getBoolTy()),
+                  builder.getBoolTy(), "cleanup.scope.tmp",
+                  clang::CharUnits::One());
+            }
+
+            cir::StoreOp::create(builder, loc, res, cleanupScopeTmpAlloca,
+                                 /*is_volatile=*/false, {}, {}, {});
+          }
+
           lexScope.forceCleanup();
+
+          if (requiresCleanups)
+            res = cir::LoadOp::create(builder, loc, cleanupScopeTmpAlloca);
           cir::YieldOp::create(b, loc, res);
-          if (res.getParentBlock() != builder.getInsertionBlock())
-            cgf.cgm.errorNYI(
-                e->getSourceRange(),
-                "ScalarExprEmitter: VisitBinLOr ternary with cleanup");
         });
 
     return maybePromoteBoolResult(resOp.getResult(), resTy);
