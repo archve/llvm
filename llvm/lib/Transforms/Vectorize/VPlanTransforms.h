@@ -429,6 +429,8 @@ struct VPlanTransforms {
   static void materializeFactors(VPlan &Plan, VPBasicBlock *VectorPH,
                                  ElementCount VF);
 
+  /// Materializes within the \p AliasCheck block. Updates the header mask of
+  /// the loop to use the alias mask. Returns the clamped VF.
   static VPValue *materializeAliasMask(VPlan &Plan, VPBasicBlock *AliasCheck,
                                        ArrayRef<PointerDiffInfo> DiffChecks);
 
