@@ -1574,4 +1574,27 @@ TEST_F(AArch64SelectionDAGTest, KnownNeverZero_Select) {
   EXPECT_FALSE(DAG->isKnownNeverZero(VSelect444Big, DemandAll));
   EXPECT_TRUE(DAG->isKnownNeverZero(VSelect4444, DemandAll));
 }
+
+TEST_F(AArch64SelectionDAGTest, isKnownNeverZero_Ext_DemandedElts) {
+  SDLoc DL;
+  auto Int32VT = EVT::getIntegerVT(Context, 32);
+  auto Int64VT = EVT::getIntegerVT(Context, 64);
+  auto Vec32VT = EVT::getVectorVT(Context, Int32VT, 2);
+  auto Vec64VT = EVT::getVectorVT(Context, Int64VT, 2);
+
+  SDValue One = DAG->getConstant(1, DL, Int32VT);
+  SDValue Unknown = DAG->getRegister(1, Int32VT);
+
+  SDValue BuildVec = DAG->getBuildVector(Vec32VT, DL, {One, Unknown});
+  SDValue ZExt = DAG->getNode(ISD::ZERO_EXTEND, DL, Vec64VT, BuildVec);
+  SDValue SExt = DAG->getNode(ISD::SIGN_EXTEND, DL, Vec64VT, BuildVec);
+
+  APInt DemandElt0(2, 1);
+  EXPECT_TRUE(DAG->isKnownNeverZero(ZExt, DemandElt0));
+  EXPECT_TRUE(DAG->isKnownNeverZero(SExt, DemandElt0));
+
+  APInt DemandElt1(2, 2);
+  EXPECT_FALSE(DAG->isKnownNeverZero(ZExt, DemandElt1));
+  EXPECT_FALSE(DAG->isKnownNeverZero(SExt, DemandElt1));
+}
 } // end namespace llvm
