@@ -175,35 +175,24 @@ define void @test2(i32 %N) {
 ;
 ; CHECK-DELIN-LABEL: define void @test2(
 ; CHECK-DELIN-SAME: i32 [[N:%.*]]) {
-; CHECK-DELIN-NEXT:  [[BB:.*:]]
-; CHECK-DELIN-NEXT:    br label %[[INNER_PREHEADER:.*]]
-; CHECK-DELIN:       [[OUTER_HEADER_PREHEADER:.*]]:
+; CHECK-DELIN-NEXT:  [[OUTER_HEADER_PREHEADER:.*]]:
 ; CHECK-DELIN-NEXT:    br label %[[OUTER_HEADER:.*]]
 ; CHECK-DELIN:       [[OUTER_HEADER]]:
-; CHECK-DELIN-NEXT:    [[OUTER_IV:%.*]] = phi i64 [ [[OUTER_IV_NEXT:%.*]], %[[OUTER_LATCH:.*]] ], [ 0, %[[OUTER_HEADER_PREHEADER]] ]
+; CHECK-DELIN-NEXT:    [[OUTER_IV:%.*]] = phi i64 [ 0, %[[OUTER_HEADER_PREHEADER]] ], [ [[OUTER_IV_NEXT:%.*]], %[[OUTER_LATCH:.*]] ]
 ; CHECK-DELIN-NEXT:    [[N_EXT:%.*]] = sext i32 [[N]] to i64
 ; CHECK-DELIN-NEXT:    br label %[[INNER_SPLIT1:.*]]
-; CHECK-DELIN:       [[INNER_PREHEADER]]:
-; CHECK-DELIN-NEXT:    br label %[[INNER:.*]]
-; CHECK-DELIN:       [[INNER]]:
-; CHECK-DELIN-NEXT:    [[INNER_IV:%.*]] = phi i64 [ [[TMP0:%.*]], %[[INNER_SPLIT:.*]] ], [ 0, %[[INNER_PREHEADER]] ]
-; CHECK-DELIN-NEXT:    br label %[[OUTER_HEADER_PREHEADER]]
 ; CHECK-DELIN:       [[INNER_SPLIT1]]:
+; CHECK-DELIN-NEXT:    [[INNER_IV:%.*]] = phi i64 [ 0, %[[OUTER_HEADER]] ], [ [[TMP0:%.*]], %[[INNER_SPLIT1]] ]
 ; CHECK-DELIN-NEXT:    [[TMP8:%.*]] = getelementptr inbounds [4 x [4 x [2 x i16]]], ptr @global, i64 0, i64 [[INNER_IV]], i64 [[OUTER_IV]], i64 0
 ; CHECK-DELIN-NEXT:    store i16 0, ptr [[TMP8]], align 2
-; CHECK-DELIN-NEXT:    [[INNER_IV_NEXT:%.*]] = add nsw i64 [[INNER_IV]], 1
-; CHECK-DELIN-NEXT:    [[C_1:%.*]] = icmp ne i64 [[INNER_IV_NEXT]], [[N_EXT]]
-; CHECK-DELIN-NEXT:    br label %[[OUTER_LATCH]]
-; CHECK-DELIN:       [[INNER_SPLIT]]:
-; CHECK-DELIN-NEXT:    [[N_EXT_LCSSA:%.*]] = phi i64 [ [[N_EXT]], %[[OUTER_LATCH]] ]
 ; CHECK-DELIN-NEXT:    [[TMP0]] = add nsw i64 [[INNER_IV]], 1
-; CHECK-DELIN-NEXT:    [[TMP1:%.*]] = icmp ne i64 [[TMP0]], [[N_EXT_LCSSA]]
-; CHECK-DELIN-NEXT:    br i1 [[TMP1]], label %[[INNER]], label %[[EXIT:.*]]
+; CHECK-DELIN-NEXT:    [[C_1:%.*]] = icmp ne i64 [[TMP0]], [[N_EXT]]
+; CHECK-DELIN-NEXT:    br i1 [[C_1]], label %[[INNER_SPLIT1]], label %[[OUTER_LATCH]]
 ; CHECK-DELIN:       [[OUTER_LATCH]]:
 ; CHECK-DELIN-NEXT:    [[OUTER_IV_NEXT]] = add nsw i64 [[OUTER_IV]], 1
 ; CHECK-DELIN-NEXT:    [[C_2:%.*]] = icmp ne i64 [[OUTER_IV]], [[N_EXT]]
-; CHECK-DELIN-NEXT:    br i1 [[C_2]], label %[[OUTER_HEADER]], label %[[INNER_SPLIT]]
-; CHECK-DELIN:       [[EXIT]]:
+; CHECK-DELIN-NEXT:    br i1 [[C_2]], label %[[OUTER_HEADER]], label %[[INNER_SPLIT:.*]]
+; CHECK-DELIN:       [[INNER_SPLIT]]:
 ; CHECK-DELIN-NEXT:    ret void
 ;
 bb:
