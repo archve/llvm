@@ -1519,4 +1519,54 @@ TEST_F(AArch64SelectionDAGTest, KnownNeverZero_Select) {
   EXPECT_FALSE(DAG->isKnownNeverZero(VSelect444Big, DemandAll));
   EXPECT_TRUE(DAG->isKnownNeverZero(VSelect4444, DemandAll));
 }
+
+TEST_F(AArch64SelectionDAGTest, isKnownNeverZero_SRL_DemandedElts){
+    SDLoc Loc;
+    EVT VT = EVT::getVectorVT(Context, MVT::i32, 4);
+
+    // Vector: <8, 1, 0, 4>
+    SDValue V1 = DAG->getConstant(8, Loc, MVT::i32);
+    SDValue V2 = DAG->getConstant(1, Loc, MVT::i32);
+    SDValue V3 = DAG->getConstant(0, Loc, MVT::i32);
+    SDValue V4 = DAG->getConstant(4, Loc, MVT::i32);
+
+    SDValue Vec = DAG->getBuildVector(VT, Loc, {V1, V2, V3, V4});
+
+    SDValue ShiftAmt = DAG->getConstant(1, Loc, VT);
+
+    SDValue Op = DAG->getNode(ISD::SRL, Loc, VT, Vec, ShiftAmt);
+
+    // Lane 0: 8 >> 1 = 4 (never zero)
+    APInt Lane0(4, 1);
+    EXPECT_TRUE(DAG->isKnownNeverZero(Op, Lane0));
+
+    // Lane 1: 1 >> 1 = 0
+    APInt Lane2(4, 2);
+    EXPECT_FALSE(DAG->isKnownNeverZero(Op, Lane2));
+}
+
+TEST_F(AArch64SelectionDAGTest, isKnownNeverZero_SRA_DemandedElts){
+    SDLoc Loc;
+    EVT VT = EVT::getVectorVT(Context, MVT::i32, 4);
+
+    // Vector: <-4, 4, 0 -8>
+    SDValue V1 = DAG->getConstant(-4, Loc, MVT::i32);
+    SDValue V2 = DAG->getConstant(4, Loc, MVT::i32);
+    SDValue V3 = DAG->getConstant(0, Loc, MVT::i32);
+    SDValue V4 = DAG->getConstant(-8, Loc, MVT::i32);
+
+    SDValue Vec = DAG->getBuildVector(VT, Loc, {V1, V2, V3, V4});
+
+    SDValue ShiftAmt = DAG->getConstant(1, Loc, VT);
+
+    SDValue Op = DAG->getNode(ISD::SRA, Loc, VT, Vec, ShiftAmt);
+
+    // Lane 0: -4 >> 1 = -2 ( never zero )
+    APInt Lane0(4, 1);
+    EXPECT_TRUE(DAG->isKnownNeverZero(Op, Lane0));
+
+    // Lane 2: 0 >> 1 = 0
+    APInt Lane2(4, 4);
+    EXPECT_FALSE(DAG->isKnownNeverZero(Op, Lane2));
+}
 } // end namespace llvm
