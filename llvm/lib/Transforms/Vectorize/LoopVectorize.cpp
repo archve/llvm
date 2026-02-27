@@ -8762,16 +8762,32 @@ void LoopVectorizationPlanner::attachRuntimeChecks(
 
 VPValue *LoopVectorizationPlanner::materializeAliasMask(
     VPlan &Plan, ArrayRef<PointerDiffInfo> DiffChecks, bool HasBranchWeights) {
-  VPBasicBlock *MinVFCheck = Plan.createVPBasicBlock("vector.min.vf.check");
+  VPBasicBlock *ClampedVFCheck =
+      Plan.createVPBasicBlock("vector.clamped.vf.check");
   VPValue *ClampedVF = VPlanTransforms::materializeAliasMask(
-      Plan, MinVFCheck,
+      Plan, ClampedVFCheck,
       *CM.Legal->getRuntimePointerChecking()->getDiffChecks());
-  VPBuilder Builder(MinVFCheck);
-  Type *IVTy = VPTypeAnalysis(Plan).inferScalarType(Plan.getTripCount());
-  // Check the "ClampedVF" from the alias mask contains at least two elements.
-  VPValue *Cond = Builder.createICmp(
-      CmpInst::ICMP_ULT, ClampedVF, Plan.getConstantInt(IVTy, 2), {}, "cmp.vf");
-  VPlanTransforms::attachCheckBlock(Plan, Cond, MinVFCheck, HasBranchWeights);
+  VPBuilder Builder(ClampedVFCheck);
+  DebugLoc DL = DebugLoc::getCompilerGenerated();
+  Type *TCTy = VPTypeAnalysis(Plan).inferScalarType(Plan.getTripCount());
+
+  // Check the "ClampedVF" from the alias mask is not scalar.
+  VPValue *IsScalar =
+      Builder.createICmp(CmpInst::ICMP_ULE, ClampedVF,
+                         Plan.getConstantInt(TCTy, 1), DL, "vf.is.scalar");
+
+  VPValue *TripCount = Plan.getTripCount();
+  VPValue *MaxUIntTripCount =
+      Plan.getConstantInt(cast<IntegerType>(TCTy)->getMask());
+  VPValue *DistanceToMax = Builder.createSub(MaxUIntTripCount, TripCount);
+
+  // For tail-folding: Don't execute the vector loop if (UMax - n) < ClampedVF.
+  VPValue *TripCountCheck = Builder.createICmp(
+      ICmpInst::ICMP_ULT, DistanceToMax, ClampedVF, DL, "vf.step.overflow");
+
+  VPValue *Cond = Builder.createOr(IsScalar, TripCountCheck, DL);
+  VPlanTransforms::attachCheckBlock(Plan, Cond, ClampedVFCheck,
+                                    HasBranchWeights);
   VPlanTransforms::fixupVFUsersForClampedVF(Plan, ClampedVF);
   return ClampedVF;
 }
