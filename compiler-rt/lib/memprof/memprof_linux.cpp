@@ -12,9 +12,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "sanitizer_common/sanitizer_platform.h"
-#if !SANITIZER_LINUX
-#error Unsupported OS
-#endif
+#if SANITIZER_LINUX
 
 #include "memprof_interceptors.h"
 #include "memprof_internal.h"
@@ -65,3 +63,5 @@ uptr FindDynamicShadowStart() {
 void *MemprofDlSymNext(const char *sym) { return dlsym(RTLD_NEXT, sym); }
 
 } // namespace __memprof
+
+#endif // SANITIZER_LINUX
