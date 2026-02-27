@@ -3352,6 +3352,11 @@ CINDEX_LINKAGE unsigned clang_Cursor_isMacroBuiltin(CXCursor C);
 CINDEX_LINKAGE unsigned clang_Cursor_isFunctionInlined(CXCursor C);
 
 /**
+ * Determine whether a cursor refers to a constexpr declaration.
+ */
+CINDEX_LINKAGE unsigned clang_Cursor_isConstexpr(CXCursor C);
+
+/**
  * Determine whether a CXType has the "volatile" qualifier set,
  * without looking through typedefs that may have added "volatile" at
  * a different level.
@@ -4882,6 +4887,12 @@ CINDEX_LINKAGE unsigned clang_EnumDecl_isScoped(CXCursor C);
  * declared 'const'.
  */
 CINDEX_LINKAGE unsigned clang_CXXMethod_isConst(CXCursor C);
+
+/**
+ * Determine if a C++ member function or member function template is
+ * declared 'volatile'.
+ */
+CINDEX_LINKAGE unsigned clang_CXXMethod_isVolatile(CXCursor C);
 
 /**
  * Given a cursor that represents a template, determine
