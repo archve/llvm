@@ -699,12 +699,26 @@ static void handleExcludeFromExplicitInstantiationAttr(Sema &S, Decl *D,
   const auto *PD = isa<CXXRecordDecl>(D)
                        ? cast<DeclContext>(D)
                        : D->getDeclContext()->getRedeclContext();
-  if (const auto *RD = dyn_cast<CXXRecordDecl>(PD); RD && RD->isLocalClass()) {
-    S.Diag(AL.getLoc(),
-           diag::warn_attribute_exclude_from_explicit_instantiation_local_class)
-        << AL << /*IsMember=*/!isa<CXXRecordDecl>(D);
+  if (const auto *RD = dyn_cast<CXXRecordDecl>(PD)) {
+    if (RD->isLocalClass()) {
+      S.Diag(
+          AL.getLoc(),
+          diag::warn_attribute_exclude_from_explicit_instantiation_local_class)
+          << AL << /*IsMember=*/!isa<CXXRecordDecl>(D);
+      return;
+    }
+    if (!isa<TemplateDecl>(RD) && !RD->isDependentType() &&
+        !isTemplateInstantiation(RD->getTemplateSpecializationKind())) {
+      // This attribute doesn't make sense within a non-template context.
+      S.Diag(AL.getLoc(), diag::warn_attribute_ignored) << AL;
+      return;
+    }
+  } else {
+    // This attribute doesn't make sense with a non-member entity.
+    S.Diag(AL.getLoc(), diag::warn_attribute_ignored) << AL;
     return;
   }
+
   D->addAttr(::new (S.Context)
                  ExcludeFromExplicitInstantiationAttr(S.Context, AL));
 }
