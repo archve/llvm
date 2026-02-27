@@ -72,7 +72,7 @@ createCanonicalizerPass(const GreedyRewriteConfig &config,
 std::unique_ptr<Pass> createControlFlowSinkPass();
 
 /// Creates a pass to perform common sub expression elimination.
-std::unique_ptr<Pass> createCSEPass();
+std::unique_ptr<mlir::Pass> createCSEPass(const CSEOptions & = {});
 
 /// Creates a pass to print IR on the debug stream.
 std::unique_ptr<Pass> createPrintIRPass(const PrintIRPassOptions & = {});
