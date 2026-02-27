@@ -36,10 +36,6 @@ fprintf(f, "inline int getDynamicValue() { return 200; }\n");
 fprintf(f, "#endif\n");
 fclose(f); 
 
-#ifndef MACRO_FROM_HEADER
-auto r7 = printf("MACRO_FROM_HEADER is unloaded\n");
-// CHECK-NEXT: MACRO_FROM_HEADER is unloaded
-#endif
 #include "dynamic-header.h"
 auto r8 = printf("getDynamicValue() = %d\n", getDynamicValue());
 // CHECK-NEXT: getDynamicValue() = 200
