@@ -17,6 +17,7 @@ namespace clang {
 namespace interp {
 class EvalEmitter;
 class Context;
+class MemberPointer;
 class Pointer;
 class SourceInfo;
 class InterpState;
@@ -39,9 +40,7 @@ public:
   using DeclTy = llvm::PointerUnion<const Decl *, const Expr *>;
 
 private:
-#ifndef NDEBUG
-  const Context *Ctx = nullptr;
-#endif
+  const Context *Ctx;
   APValue Value;
   ResultKind Kind = Empty;
   DeclTy Source = nullptr;
@@ -63,30 +62,29 @@ private:
   }
 
 public:
-#ifndef NDEBUG
   EvaluationResult(const Context *Ctx) : Ctx(Ctx) {}
-#else
-  EvaluationResult(const Context *Ctx) {}
-#endif
 
   bool empty() const { return Kind == Empty; }
   bool isInvalid() const { return Kind == Invalid; }
-
-  /// Returns an APValue for the evaluation result.
-  APValue toAPValue() const {
-    assert(!empty());
-    assert(!isInvalid());
-    return Value;
-  }
-
   APValue stealAPValue() { return std::move(Value); }
 
   /// Check that all subobjects of the given pointer have been initialized.
   bool checkFullyInitialized(InterpState &S, const Pointer &Ptr) const;
   /// Check that none of the blocks the given pointer (transitively) points
   /// to are dynamically allocated.
-  bool checkReturnValue(InterpState &S, const Context &Ctx, const Pointer &Ptr,
-                        const SourceInfo &Info);
+  bool checkDynamicAllocations(InterpState &S, const Context &Ctx,
+                               const Pointer &Ptr, SourceInfo Info);
+
+  bool checkLValue(InterpState &S, const Pointer &Ptr, SourceInfo Info,
+                   ConstantExprKind ConstexprKind);
+  bool checkLValueFields(InterpState &S, const Pointer &Ptr, SourceInfo Info,
+                         ConstantExprKind ConstexprKind);
+
+  /// Check if the given member pointer can be returned from an evaluation.
+  bool checkMemberPointer(InterpState &S, const MemberPointer &MemberPtr,
+                          SourceInfo Info, ConstantExprKind ConstexprKind);
+  bool checkFunctionPointer(InterpState &S, const Pointer &Ptr, SourceInfo Info,
+                            ConstantExprKind ConstexprKind);
 
   QualType getSourceType() const {
     if (const auto *D =
@@ -96,6 +94,7 @@ public:
       return E->getType();
     return QualType();
   }
+  QualType getStorageType() const;
 
   /// Dump to stderr.
   void dump() const;
