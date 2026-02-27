@@ -656,3 +656,27 @@ func.func @drop_unreachable_branch_2(%c: i1) {
 ^bb2:
   ub.unreachable
 }
+
+// CHECK-LABEL: @uniform_poison_block_arg_br
+// CHECK-NEXT: return
+func.func @uniform_poison_block_arg_br(%c: i1) {
+  %0 = ub.poison : i32
+  cf.br ^bb1(%0 : i32)
+^bb1(%arg0: i32):
+  cf.br ^bb2
+^bb2:
+  return
+}
+
+// CHECK-LABEL: @uniform_poison_block_arg_cond_br
+// CHECK: cf.cond_br
+// CHECK-NOT: i32
+func.func @uniform_poison_block_arg_cond_br(%c: i1) {
+  %0 = ub.poison : i32
+  %1 = ub.poison : i32
+  cf.cond_br %c, ^bb1(%0 : i32), ^bb2(%1 : i32)
+^bb1(%arg0: i32):
+  return
+^bb2(%arg1: i32):
+  return
+}
