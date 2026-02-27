@@ -48,6 +48,7 @@ void WebAssemblyInstPrinter::printInst(const MCInst *MI, uint64_t Address,
                                        StringRef Annot,
                                        const MCSubtargetInfo &STI,
                                        raw_ostream &OS) {
+  this->STI = &STI;
   switch (MI->getOpcode()) {
   case WebAssembly::CALL_INDIRECT_S:
   case WebAssembly::RET_CALL_INDIRECT_S: {
@@ -368,6 +369,30 @@ void WebAssemblyInstPrinter::printWebAssemblyP2AlignOperand(const MCInst *MI,
   if (Imm == WebAssembly::GetDefaultP2Align(MI->getOpcode()))
     return;
   O << ":p2align=" << Imm;
+}
+
+void WebAssemblyInstPrinter::printWebAssemblyMemOrderOperand(const MCInst *MI,
+                                                             unsigned OpNo,
+                                                             raw_ostream &O) {
+  int64_t Imm = MI->getOperand(OpNo).getImm();
+  unsigned Opcode = MI->getOpcode();
+  bool IsFence = Opcode == WebAssembly::ATOMIC_FENCE ||
+                 Opcode == WebAssembly::ATOMIC_FENCE_S;
+
+  if (Imm == wasm::WASM_MEM_ORDER_SEQ_CST && !IsFence)
+    return;
+
+  switch (Imm) {
+  case wasm::WASM_MEM_ORDER_RMW_ACQ_REL:
+  case wasm::WASM_MEM_ORDER_ACQ_REL:
+    O << "acqrel";
+    break;
+  case wasm::WASM_MEM_ORDER_SEQ_CST:
+    O << "seqcst";
+    break;
+  default:
+    llvm_unreachable("Unknown memory ordering");
+  }
 }
 
 void WebAssemblyInstPrinter::printWebAssemblySignatureOperand(const MCInst *MI,

@@ -31,6 +31,8 @@ class WebAssemblyInstPrinter final : public MCInstPrinter {
   enum EHInstKind { TRY, CATCH_LEGACY, CATCH_ALL_LEGACY };
   SmallVector<EHInstKind, 4> EHInstStack;
 
+  const MCSubtargetInfo *STI = nullptr;
+
 public:
   WebAssemblyInstPrinter(const MCAsmInfo &MAI, const MCInstrInfo &MII,
                          const MCRegisterInfo &MRI);
@@ -45,6 +47,8 @@ public:
   void printBrList(const MCInst *MI, unsigned OpNo, raw_ostream &O);
   void printWebAssemblyP2AlignOperand(const MCInst *MI, unsigned OpNo,
                                       raw_ostream &O);
+  void printWebAssemblyMemOrderOperand(const MCInst *MI, unsigned OpNo,
+                                       raw_ostream &O);
   void printWebAssemblySignatureOperand(const MCInst *MI, unsigned OpNo,
                                         raw_ostream &O);
   void printCatchList(const MCInst *MI, unsigned OpNo, raw_ostream &O);
