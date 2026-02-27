@@ -2401,3 +2401,19 @@ func.func @for_empty_body_folder_iv_yield() -> index {
   }
   return %10 : index
 }
+
+// -----
+
+// Ensure affine.linearize_index fold doesn't crash with ub.poison operands.
+// ub.poison folds to a PoisonAttr (not IntegerAttr), so the fold must not
+// attempt to cast it to IntegerAttr.
+// CHECK-LABEL: func @linearize_index_with_poison
+func.func @linearize_index_with_poison() -> index {
+  // CHECK: %[[POISON:.*]] = ub.poison : index
+  // CHECK-NOT: affine.linearize_index
+  // CHECK: return %[[POISON]]
+  %0 = ub.poison : index
+  %c0 = arith.constant 0 : index
+  %1 = affine.linearize_index [%0, %c0] by (1) : index
+  return %1 : index
+}
