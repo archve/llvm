@@ -622,8 +622,13 @@ public:
     builder.setInsertionPointToEnd(&block);
     switch (ternaryFn) {
     case TernaryFn::select:
-      if (!headBool && !(tailFloatingPoint || tailInteger))
+      if (!headBool && !(tailFloatingPoint || tailInteger)) {
+        if (emitError) {
+          emitError() << "unsupported non numeric type";
+          return nullptr;
+        }
         llvm_unreachable("unsupported non numeric type");
+      }
       return arith::SelectOp::create(builder, arg0.getLoc(), arg0, arg1, arg2);
     }
     if (emitError) {
