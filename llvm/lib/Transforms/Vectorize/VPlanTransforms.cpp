@@ -4112,9 +4112,13 @@ void VPlanTransforms::handleUncountableEarlyExits(VPlan &Plan,
   }
 
   assert(!Exits.empty() && "must have at least one early exit");
-  // Sort exits by dominance to get the correct program order.
+  // Sort exits by dominator tree DFS in-order numbers to get correct program
+  // order, ensuring dominating exits are checked before dominated exits in the
+  // dispatch chain.
+  VPDT.updateDFSNumbers();
   llvm::sort(Exits, [&VPDT](const EarlyExitInfo &A, const EarlyExitInfo &B) {
-    return VPDT.properlyDominates(A.EarlyExitingVPBB, B.EarlyExitingVPBB);
+    return VPDT.getNode(A.EarlyExitingVPBB)->getDFSNumIn() <
+           VPDT.getNode(B.EarlyExitingVPBB)->getDFSNumIn();
   });
 
   // Build the AnyOf condition for the latch terminator using logical OR
