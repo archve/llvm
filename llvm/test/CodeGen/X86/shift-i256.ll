@@ -88,31 +88,35 @@ define void @shift1(i256 %x, i256 %a, ptr nocapture %r) nounwind readnone {
 ;
 ; CHECK-X64-O0-LABEL: shift1:
 ; CHECK-X64-O0:       # %bb.0: # %entry
-; CHECK-X64-O0-NEXT:    movq {{[0-9]+}}(%rsp), %rax
-; CHECK-X64-O0-NEXT:    movq {{[0-9]+}}(%rsp), %rax
-; CHECK-X64-O0-NEXT:    movq {{[0-9]+}}(%rsp), %rax
-; CHECK-X64-O0-NEXT:    movq %rdi, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq %rsi, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq %rdx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    pushq %rbp
+; CHECK-X64-O0-NEXT:    movq %rsp, %rbp
+; CHECK-X64-O0-NEXT:    andq $-32, %rsp
+; CHECK-X64-O0-NEXT:    subq $128, %rsp
+; CHECK-X64-O0-NEXT:    movq 24(%rbp), %rax
+; CHECK-X64-O0-NEXT:    movq 16(%rbp), %rax
+; CHECK-X64-O0-NEXT:    movq 32(%rbp), %rax
+; CHECK-X64-O0-NEXT:    movq %rdi, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq %rsi, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq %rdx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
 ; CHECK-X64-O0-NEXT:    sarq $63, %rcx
-; CHECK-X64-O0-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
 ; CHECK-X64-O0-NEXT:    movb %r8b, %cl
 ; CHECK-X64-O0-NEXT:    movb %cl, {{[-0-9]+}}(%r{{[sb]}}p) # 1-byte Spill
 ; CHECK-X64-O0-NEXT:    movb %cl, %dl
 ; CHECK-X64-O0-NEXT:    shrb $6, %dl
 ; CHECK-X64-O0-NEXT:    movzbl %dl, %edx
 ; CHECK-X64-O0-NEXT:    movl %edx, %edi
-; CHECK-X64-O0-NEXT:    movq -56(%rsp,%rdi,8), %rsi
-; CHECK-X64-O0-NEXT:    movq -72(%rsp,%rdi,8), %r8
-; CHECK-X64-O0-NEXT:    movq -64(%rsp,%rdi,8), %r9
+; CHECK-X64-O0-NEXT:    movq 48(%rsp,%rdi,8), %rsi
+; CHECK-X64-O0-NEXT:    movq 32(%rsp,%rdi,8), %r8
+; CHECK-X64-O0-NEXT:    movq 40(%rsp,%rdi,8), %r9
 ; CHECK-X64-O0-NEXT:    movq %r9, %rdx
 ; CHECK-X64-O0-NEXT:    shrdq %cl, %rsi, %rdx
 ; CHECK-X64-O0-NEXT:    movb {{[-0-9]+}}(%r{{[sb]}}p), %cl # 1-byte Reload
-; CHECK-X64-O0-NEXT:    movq -48(%rsp,%rdi,8), %rdi
+; CHECK-X64-O0-NEXT:    movq 56(%rsp,%rdi,8), %rdi
 ; CHECK-X64-O0-NEXT:    shrdq %cl, %rdi, %rsi
 ; CHECK-X64-O0-NEXT:    movb {{[-0-9]+}}(%r{{[sb]}}p), %cl # 1-byte Reload
 ; CHECK-X64-O0-NEXT:    shrdq %cl, %r9, %r8
@@ -124,30 +128,36 @@ define void @shift1(i256 %x, i256 %a, ptr nocapture %r) nounwind readnone {
 ; CHECK-X64-O0-NEXT:    movq %rsi, 16(%rax)
 ; CHECK-X64-O0-NEXT:    movq %rdx, 8(%rax)
 ; CHECK-X64-O0-NEXT:    movq %rcx, (%rax)
+; CHECK-X64-O0-NEXT:    movq %rbp, %rsp
+; CHECK-X64-O0-NEXT:    popq %rbp
 ; CHECK-X64-O0-NEXT:    retq
 ;
 ; CHECK-X64-O2-LABEL: shift1:
 ; CHECK-X64-O2:       # %bb.0: # %entry
-; CHECK-X64-O2-NEXT:    movq {{[0-9]+}}(%rsp), %rax
-; CHECK-X64-O2-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq %rdx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq %rsi, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq %rdi, -{{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    pushq %rbp
+; CHECK-X64-O2-NEXT:    movq %rsp, %rbp
+; CHECK-X64-O2-NEXT:    andq $-32, %rsp
+; CHECK-X64-O2-NEXT:    subq $96, %rsp
+; CHECK-X64-O2-NEXT:    movq 32(%rbp), %rax
+; CHECK-X64-O2-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq %rdx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq %rsi, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq %rdi, (%rsp)
 ; CHECK-X64-O2-NEXT:    sarq $63, %rcx
-; CHECK-X64-O2-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq %rcx, -{{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq %rcx, {{[0-9]+}}(%rsp)
 ; CHECK-X64-O2-NEXT:    movl %r8d, %ecx
 ; CHECK-X64-O2-NEXT:    shrb $6, %cl
 ; CHECK-X64-O2-NEXT:    movzbl %cl, %edx
-; CHECK-X64-O2-NEXT:    movq -56(%rsp,%rdx,8), %rsi
-; CHECK-X64-O2-NEXT:    movq -72(%rsp,%rdx,8), %rdi
-; CHECK-X64-O2-NEXT:    movq -64(%rsp,%rdx,8), %r9
+; CHECK-X64-O2-NEXT:    movq 16(%rsp,%rdx,8), %rsi
+; CHECK-X64-O2-NEXT:    movq (%rsp,%rdx,8), %rdi
+; CHECK-X64-O2-NEXT:    movq 8(%rsp,%rdx,8), %r9
 ; CHECK-X64-O2-NEXT:    movq %r9, %r10
 ; CHECK-X64-O2-NEXT:    movl %r8d, %ecx
 ; CHECK-X64-O2-NEXT:    shrdq %cl, %rsi, %r10
-; CHECK-X64-O2-NEXT:    movq -48(%rsp,%rdx,8), %rdx
+; CHECK-X64-O2-NEXT:    movq 24(%rsp,%rdx,8), %rdx
 ; CHECK-X64-O2-NEXT:    shrdq %cl, %rdx, %rsi
 ; CHECK-X64-O2-NEXT:    shrdq %cl, %r9, %rdi
 ; CHECK-X64-O2-NEXT:    sarq %cl, %rdx
@@ -155,6 +165,8 @@ define void @shift1(i256 %x, i256 %a, ptr nocapture %r) nounwind readnone {
 ; CHECK-X64-O2-NEXT:    movq %rsi, 16(%rax)
 ; CHECK-X64-O2-NEXT:    movq %r10, 8(%rax)
 ; CHECK-X64-O2-NEXT:    movq %rdi, (%rax)
+; CHECK-X64-O2-NEXT:    movq %rbp, %rsp
+; CHECK-X64-O2-NEXT:    popq %rbp
 ; CHECK-X64-O2-NEXT:    retq
 entry:
 	%0 = ashr i256 %x, %a
@@ -245,15 +257,19 @@ define i256 @shift2(i256 %c) nounwind
 ;
 ; CHECK-X64-O0-LABEL: shift2:
 ; CHECK-X64-O0:       # %bb.0:
+; CHECK-X64-O0-NEXT:    pushq %rbp
+; CHECK-X64-O0-NEXT:    movq %rsp, %rbp
+; CHECK-X64-O0-NEXT:    andq $-32, %rsp
+; CHECK-X64-O0-NEXT:    subq $128, %rsp
 ; CHECK-X64-O0-NEXT:    movq %rdi, %rax
-; CHECK-X64-O0-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq $1, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O0-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $1, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O0-NEXT:    movq $0, {{[0-9]+}}(%rsp)
 ; CHECK-X64-O0-NEXT:    movb %sil, %cl
 ; CHECK-X64-O0-NEXT:    movb %cl, {{[-0-9]+}}(%r{{[sb]}}p) # 1-byte Spill
 ; CHECK-X64-O0-NEXT:    movb %cl, %dl
@@ -261,13 +277,13 @@ define i256 @shift2(i256 %c) nounwind
 ; CHECK-X64-O0-NEXT:    andb $24, %dl
 ; CHECK-X64-O0-NEXT:    negb %dl
 ; CHECK-X64-O0-NEXT:    movsbq %dl, %r8
-; CHECK-X64-O0-NEXT:    movq -40(%rsp,%r8), %r9
-; CHECK-X64-O0-NEXT:    movq -32(%rsp,%r8), %rdx
-; CHECK-X64-O0-NEXT:    movq -24(%rsp,%r8), %r10
+; CHECK-X64-O0-NEXT:    movq 64(%rsp,%r8), %r9
+; CHECK-X64-O0-NEXT:    movq 72(%rsp,%r8), %rdx
+; CHECK-X64-O0-NEXT:    movq 80(%rsp,%r8), %r10
 ; CHECK-X64-O0-NEXT:    movq %r10, %rsi
 ; CHECK-X64-O0-NEXT:    shldq %cl, %rdx, %rsi
 ; CHECK-X64-O0-NEXT:    movb {{[-0-9]+}}(%r{{[sb]}}p), %cl # 1-byte Reload
-; CHECK-X64-O0-NEXT:    movq -16(%rsp,%r8), %r8
+; CHECK-X64-O0-NEXT:    movq 88(%rsp,%r8), %r8
 ; CHECK-X64-O0-NEXT:    shldq %cl, %r10, %r8
 ; CHECK-X64-O0-NEXT:    movb {{[-0-9]+}}(%r{{[sb]}}p), %cl # 1-byte Reload
 ; CHECK-X64-O0-NEXT:    movq %r9, %r10
@@ -280,29 +296,35 @@ define i256 @shift2(i256 %c) nounwind
 ; CHECK-X64-O0-NEXT:    movq %rsi, 16(%rdi)
 ; CHECK-X64-O0-NEXT:    movq %rdx, 8(%rdi)
 ; CHECK-X64-O0-NEXT:    movq %rcx, (%rdi)
+; CHECK-X64-O0-NEXT:    movq %rbp, %rsp
+; CHECK-X64-O0-NEXT:    popq %rbp
 ; CHECK-X64-O0-NEXT:    retq
 ;
 ; CHECK-X64-O2-LABEL: shift2:
 ; CHECK-X64-O2:       # %bb.0:
+; CHECK-X64-O2-NEXT:    pushq %rbp
+; CHECK-X64-O2-NEXT:    movq %rsp, %rbp
+; CHECK-X64-O2-NEXT:    andq $-32, %rsp
+; CHECK-X64-O2-NEXT:    subq $96, %rsp
 ; CHECK-X64-O2-NEXT:    movq %rsi, %rcx
 ; CHECK-X64-O2-NEXT:    movq %rdi, %rax
 ; CHECK-X64-O2-NEXT:    xorps %xmm0, %xmm0
-; CHECK-X64-O2-NEXT:    movaps %xmm0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movaps %xmm0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movaps %xmm0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq $0, -{{[0-9]+}}(%rsp)
-; CHECK-X64-O2-NEXT:    movq $1, -{{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movaps %xmm0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movaps %xmm0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movaps %xmm0, (%rsp)
+; CHECK-X64-O2-NEXT:    movq $0, {{[0-9]+}}(%rsp)
+; CHECK-X64-O2-NEXT:    movq $1, {{[0-9]+}}(%rsp)
 ; CHECK-X64-O2-NEXT:    movl %ecx, %edx
 ; CHECK-X64-O2-NEXT:    shrb $3, %dl
 ; CHECK-X64-O2-NEXT:    andb $24, %dl
 ; CHECK-X64-O2-NEXT:    negb %dl
 ; CHECK-X64-O2-NEXT:    movsbq %dl, %rdx
-; CHECK-X64-O2-NEXT:    movq -40(%rsp,%rdx), %rsi
-; CHECK-X64-O2-NEXT:    movq -32(%rsp,%rdx), %rdi
-; CHECK-X64-O2-NEXT:    movq -24(%rsp,%rdx), %r8
+; CHECK-X64-O2-NEXT:    movq 32(%rsp,%rdx), %rsi
+; CHECK-X64-O2-NEXT:    movq 40(%rsp,%rdx), %rdi
+; CHECK-X64-O2-NEXT:    movq 48(%rsp,%rdx), %r8
 ; CHECK-X64-O2-NEXT:    movq %r8, %r9
 ; CHECK-X64-O2-NEXT:    shldq %cl, %rdi, %r9
-; CHECK-X64-O2-NEXT:    movq -16(%rsp,%rdx), %rdx
+; CHECK-X64-O2-NEXT:    movq 56(%rsp,%rdx), %rdx
 ; CHECK-X64-O2-NEXT:    shldq %cl, %r8, %rdx
 ; CHECK-X64-O2-NEXT:    movq %rsi, %r8
 ; CHECK-X64-O2-NEXT:    shlq %cl, %r8
@@ -312,6 +334,8 @@ define i256 @shift2(i256 %c) nounwind
 ; CHECK-X64-O2-NEXT:    movq %r9, 16(%rax)
 ; CHECK-X64-O2-NEXT:    movq %rdi, 8(%rax)
 ; CHECK-X64-O2-NEXT:    movq %r8, (%rax)
+; CHECK-X64-O2-NEXT:    movq %rbp, %rsp
+; CHECK-X64-O2-NEXT:    popq %rbp
 ; CHECK-X64-O2-NEXT:    retq
 {
   %b = shl i256 1, %c  ; %c must not be a constant

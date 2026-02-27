@@ -1228,7 +1228,7 @@ define i32 @chain_reset_i256(ptr %p0, ptr %p1, ptr %p2, i32 %position) nounwind 
 ; AVX-NEXT:    shrl $3, %ecx
 ; AVX-NEXT:    andl $28, %ecx
 ; AVX-NEXT:    andl %eax, (%rdi,%rcx)
-; AVX-NEXT:    vmovdqu (%rdi), %ymm0
+; AVX-NEXT:    vmovdqa (%rdi), %ymm0
 ; AVX-NEXT:    movl (%rdi), %ecx
 ; AVX-NEXT:    movl (%rsi), %eax
 ; AVX-NEXT:    movl %ecx, (%rsi)

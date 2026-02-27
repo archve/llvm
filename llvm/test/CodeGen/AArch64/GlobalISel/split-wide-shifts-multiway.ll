@@ -7,8 +7,13 @@ target triple = "arm64-apple-macosx14.0.0"
 define void @test_shl_i512(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-LABEL: test_shl_i512:
 ; SDAG:       ; %bb.0: ; %entry
-; SDAG-NEXT:    sub sp, sp, #128
-; SDAG-NEXT:    .cfi_def_cfa_offset 128
+; SDAG-NEXT:    stp x29, x30, [sp, #-16]! ; 16-byte Folded Spill
+; SDAG-NEXT:    sub x9, sp, #144
+; SDAG-NEXT:    mov x29, sp
+; SDAG-NEXT:    and sp, x9, #0xffffffffffffffe0
+; SDAG-NEXT:    .cfi_def_cfa w29, 16
+; SDAG-NEXT:    .cfi_offset w30, -8
+; SDAG-NEXT:    .cfi_offset w29, -16
 ; SDAG-NEXT:    ldp x9, x8, [x1, #48]
 ; SDAG-NEXT:    movi.2d v0, #0000000000000000
 ; SDAG-NEXT:    ldp q1, q2, [x1]
@@ -64,7 +69,8 @@ define void @test_shl_i512(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    orr x9, x11, x16
 ; SDAG-NEXT:    stp x13, x10, [x0, #16]
 ; SDAG-NEXT:    stp x8, x9, [x0]
-; SDAG-NEXT:    add sp, sp, #128
+; SDAG-NEXT:    mov sp, x29
+; SDAG-NEXT:    ldp x29, x30, [sp], #16 ; 16-byte Folded Reload
 ; SDAG-NEXT:    ret
 ;
 ; GISEL-LABEL: test_shl_i512:
@@ -360,8 +366,13 @@ entry:
 define void @test_lshr_i512(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-LABEL: test_lshr_i512:
 ; SDAG:       ; %bb.0: ; %entry
-; SDAG-NEXT:    sub sp, sp, #128
-; SDAG-NEXT:    .cfi_def_cfa_offset 128
+; SDAG-NEXT:    stp x29, x30, [sp, #-16]! ; 16-byte Folded Spill
+; SDAG-NEXT:    sub x9, sp, #144
+; SDAG-NEXT:    mov x29, sp
+; SDAG-NEXT:    and sp, x9, #0xffffffffffffffe0
+; SDAG-NEXT:    .cfi_def_cfa w29, 16
+; SDAG-NEXT:    .cfi_offset w30, -8
+; SDAG-NEXT:    .cfi_offset w29, -16
 ; SDAG-NEXT:    ldp x9, x8, [x1, #48]
 ; SDAG-NEXT:    movi.2d v0, #0000000000000000
 ; SDAG-NEXT:    ldp q1, q2, [x1]
@@ -416,7 +427,8 @@ define void @test_lshr_i512(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    orr x9, x12, x10
 ; SDAG-NEXT:    orr x8, x8, x15
 ; SDAG-NEXT:    stp x9, x8, [x0]
-; SDAG-NEXT:    add sp, sp, #128
+; SDAG-NEXT:    mov sp, x29
+; SDAG-NEXT:    ldp x29, x30, [sp], #16 ; 16-byte Folded Reload
 ; SDAG-NEXT:    ret
 ;
 ; GISEL-LABEL: test_lshr_i512:
@@ -706,8 +718,13 @@ entry:
 define void @test_ashr_i512(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-LABEL: test_ashr_i512:
 ; SDAG:       ; %bb.0: ; %entry
-; SDAG-NEXT:    sub sp, sp, #128
-; SDAG-NEXT:    .cfi_def_cfa_offset 128
+; SDAG-NEXT:    stp x29, x30, [sp, #-16]! ; 16-byte Folded Spill
+; SDAG-NEXT:    sub x9, sp, #144
+; SDAG-NEXT:    mov x29, sp
+; SDAG-NEXT:    and sp, x9, #0xffffffffffffffe0
+; SDAG-NEXT:    .cfi_def_cfa w29, 16
+; SDAG-NEXT:    .cfi_offset w30, -8
+; SDAG-NEXT:    .cfi_offset w29, -16
 ; SDAG-NEXT:    ldp x9, x8, [x1, #48]
 ; SDAG-NEXT:    mov x11, sp
 ; SDAG-NEXT:    ldp q0, q1, [x1]
@@ -764,7 +781,8 @@ define void @test_ashr_i512(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    orr x9, x12, x10
 ; SDAG-NEXT:    orr x8, x8, x15
 ; SDAG-NEXT:    stp x9, x8, [x0]
-; SDAG-NEXT:    add sp, sp, #128
+; SDAG-NEXT:    mov sp, x29
+; SDAG-NEXT:    ldp x29, x30, [sp], #16 ; 16-byte Folded Reload
 ; SDAG-NEXT:    ret
 ;
 ; GISEL-LABEL: test_ashr_i512:
@@ -1086,14 +1104,16 @@ entry:
 define void @test_shl_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-LABEL: test_shl_i1024:
 ; SDAG:       ; %bb.0: ; %entry
-; SDAG-NEXT:    sub sp, sp, #352
-; SDAG-NEXT:    stp x28, x27, [sp, #256] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x26, x25, [sp, #272] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x24, x23, [sp, #288] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x22, x21, [sp, #304] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x20, x19, [sp, #320] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x29, x30, [sp, #336] ; 16-byte Folded Spill
-; SDAG-NEXT:    .cfi_def_cfa_offset 352
+; SDAG-NEXT:    stp x28, x27, [sp, #-96]! ; 16-byte Folded Spill
+; SDAG-NEXT:    sub x9, sp, #256
+; SDAG-NEXT:    stp x26, x25, [sp, #16] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x24, x23, [sp, #32] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x22, x21, [sp, #48] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x20, x19, [sp, #64] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x29, x30, [sp, #80] ; 16-byte Folded Spill
+; SDAG-NEXT:    add x29, sp, #80
+; SDAG-NEXT:    and sp, x9, #0xffffffffffffffe0
+; SDAG-NEXT:    .cfi_def_cfa w29, 16
 ; SDAG-NEXT:    .cfi_offset w30, -8
 ; SDAG-NEXT:    .cfi_offset w29, -16
 ; SDAG-NEXT:    .cfi_offset w19, -24
@@ -1120,7 +1140,6 @@ define void @test_shl_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    lsr x9, x8, #3
 ; SDAG-NEXT:    stp q0, q0, [sp]
 ; SDAG-NEXT:    stp q0, q0, [sp, #32]
-; SDAG-NEXT:    ldp x29, x30, [sp, #336] ; 16-byte Folded Reload
 ; SDAG-NEXT:    and x9, x9, #0x78
 ; SDAG-NEXT:    stp q0, q0, [sp, #64]
 ; SDAG-NEXT:    stp q0, q0, [sp, #96]
@@ -1161,33 +1180,33 @@ define void @test_shl_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    lsr x3, x3, x4
 ; SDAG-NEXT:    lsr x5, x5, x4
 ; SDAG-NEXT:    lsr x7, x7, x4
-; SDAG-NEXT:    lsr x22, x22, #1
 ; SDAG-NEXT:    lsr x25, x25, x4
 ; SDAG-NEXT:    lsr x4, x28, x4
 ; SDAG-NEXT:    orr x1, x1, x20
 ; SDAG-NEXT:    lsl x20, x23, x8
 ; SDAG-NEXT:    lsl x23, x24, x8
+; SDAG-NEXT:    lsr x22, x22, #1
 ; SDAG-NEXT:    lsr x28, x26, #1
-; SDAG-NEXT:    lsr x22, x22, x10
 ; SDAG-NEXT:    lsl x24, x27, x8
-; SDAG-NEXT:    orr x4, x23, x4
 ; SDAG-NEXT:    lsl x6, x6, x8
-; SDAG-NEXT:    lsl x2, x2, x8
+; SDAG-NEXT:    orr x4, x23, x4
+; SDAG-NEXT:    lsr x22, x22, x10
+; SDAG-NEXT:    lsl x13, x13, x8
 ; SDAG-NEXT:    lsr x27, x28, x10
 ; SDAG-NEXT:    stp x4, x1, [x0, #112]
 ; SDAG-NEXT:    lsl x1, x26, x8
 ; SDAG-NEXT:    orr x20, x20, x22
 ; SDAG-NEXT:    lsr x4, x9, #1
-; SDAG-NEXT:    lsl x13, x13, x8
+; SDAG-NEXT:    lsl x14, x14, x8
 ; SDAG-NEXT:    orr x22, x24, x27
 ; SDAG-NEXT:    orr x1, x1, x25
 ; SDAG-NEXT:    stp x21, x20, [x0, #80]
-; SDAG-NEXT:    lsr x20, x17, #1
 ; SDAG-NEXT:    stp x1, x22, [x0, #96]
 ; SDAG-NEXT:    lsr x1, x11, #1
+; SDAG-NEXT:    lsr x20, x17, #1
 ; SDAG-NEXT:    lsr x21, x12, #1
-; SDAG-NEXT:    lsl x14, x14, x8
 ; SDAG-NEXT:    lsl x15, x15, x8
+; SDAG-NEXT:    lsl x2, x2, x8
 ; SDAG-NEXT:    lsr x20, x20, x10
 ; SDAG-NEXT:    lsl x17, x17, x8
 ; SDAG-NEXT:    orr x6, x6, x7
@@ -1196,25 +1215,26 @@ define void @test_shl_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    lsr x1, x1, x10
 ; SDAG-NEXT:    lsl x11, x11, x8
 ; SDAG-NEXT:    lsr x10, x4, x10
-; SDAG-NEXT:    stp x6, x19, [x0, #64]
-; SDAG-NEXT:    orr x2, x2, x20
 ; SDAG-NEXT:    lsl x8, x9, x8
+; SDAG-NEXT:    orr x2, x2, x20
 ; SDAG-NEXT:    orr x17, x17, x5
-; SDAG-NEXT:    ldp x20, x19, [sp, #320] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x15, x15, x7
-; SDAG-NEXT:    ldp x22, x21, [sp, #304] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x12, x12, x3
-; SDAG-NEXT:    ldp x24, x23, [sp, #288] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x14, x14, x1
-; SDAG-NEXT:    ldp x26, x25, [sp, #272] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x11, x11, x16
-; SDAG-NEXT:    ldp x28, x27, [sp, #256] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x9, x13, x10
+; SDAG-NEXT:    stp x6, x19, [x0, #64]
 ; SDAG-NEXT:    stp x17, x2, [x0, #48]
 ; SDAG-NEXT:    stp x12, x15, [x0, #32]
 ; SDAG-NEXT:    stp x11, x14, [x0, #16]
 ; SDAG-NEXT:    stp x8, x9, [x0]
-; SDAG-NEXT:    add sp, sp, #352
+; SDAG-NEXT:    sub sp, x29, #80
+; SDAG-NEXT:    ldp x29, x30, [sp, #80] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x20, x19, [sp, #64] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x22, x21, [sp, #48] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x24, x23, [sp, #32] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x26, x25, [sp, #16] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x28, x27, [sp], #96 ; 16-byte Folded Reload
 ; SDAG-NEXT:    ret
 ;
 ; GISEL-LABEL: test_shl_i1024:
@@ -2354,23 +2374,28 @@ entry:
 define void @test_lshr_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-LABEL: test_lshr_i1024:
 ; SDAG:       ; %bb.0: ; %entry
-; SDAG-NEXT:    sub sp, sp, #336
-; SDAG-NEXT:    stp x28, x27, [sp, #256] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x26, x25, [sp, #272] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x24, x23, [sp, #288] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x22, x21, [sp, #304] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x20, x19, [sp, #320] ; 16-byte Folded Spill
-; SDAG-NEXT:    .cfi_def_cfa_offset 336
-; SDAG-NEXT:    .cfi_offset w19, -8
-; SDAG-NEXT:    .cfi_offset w20, -16
-; SDAG-NEXT:    .cfi_offset w21, -24
-; SDAG-NEXT:    .cfi_offset w22, -32
-; SDAG-NEXT:    .cfi_offset w23, -40
-; SDAG-NEXT:    .cfi_offset w24, -48
-; SDAG-NEXT:    .cfi_offset w25, -56
-; SDAG-NEXT:    .cfi_offset w26, -64
-; SDAG-NEXT:    .cfi_offset w27, -72
-; SDAG-NEXT:    .cfi_offset w28, -80
+; SDAG-NEXT:    stp x28, x27, [sp, #-96]! ; 16-byte Folded Spill
+; SDAG-NEXT:    sub x9, sp, #256
+; SDAG-NEXT:    stp x26, x25, [sp, #16] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x24, x23, [sp, #32] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x22, x21, [sp, #48] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x20, x19, [sp, #64] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x29, x30, [sp, #80] ; 16-byte Folded Spill
+; SDAG-NEXT:    add x29, sp, #80
+; SDAG-NEXT:    and sp, x9, #0xffffffffffffffe0
+; SDAG-NEXT:    .cfi_def_cfa w29, 16
+; SDAG-NEXT:    .cfi_offset w30, -8
+; SDAG-NEXT:    .cfi_offset w29, -16
+; SDAG-NEXT:    .cfi_offset w19, -24
+; SDAG-NEXT:    .cfi_offset w20, -32
+; SDAG-NEXT:    .cfi_offset w21, -40
+; SDAG-NEXT:    .cfi_offset w22, -48
+; SDAG-NEXT:    .cfi_offset w23, -56
+; SDAG-NEXT:    .cfi_offset w24, -64
+; SDAG-NEXT:    .cfi_offset w25, -72
+; SDAG-NEXT:    .cfi_offset w26, -80
+; SDAG-NEXT:    .cfi_offset w27, -88
+; SDAG-NEXT:    .cfi_offset w28, -96
 ; SDAG-NEXT:    ldp x8, x9, [x1, #112]
 ; SDAG-NEXT:    movi.2d v0, #0000000000000000
 ; SDAG-NEXT:    ldp q1, q2, [x1]
@@ -2435,7 +2460,6 @@ define void @test_lshr_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    lsl x1, x27, x1
 ; SDAG-NEXT:    lsl x23, x23, x15
 ; SDAG-NEXT:    orr x5, x22, x5
-; SDAG-NEXT:    ldp x28, x27, [sp, #256] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x19, x25, x19
 ; SDAG-NEXT:    lsl x25, x26, #1
 ; SDAG-NEXT:    orr x20, x23, x20
@@ -2452,32 +2476,34 @@ define void @test_lshr_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    lsl x1, x9, #1
 ; SDAG-NEXT:    stp x7, x26, [x0, #112]
 ; SDAG-NEXT:    lsl x7, x10, #1
+; SDAG-NEXT:    lsl x5, x12, #1
 ; SDAG-NEXT:    orr x3, x3, x21
 ; SDAG-NEXT:    orr x13, x19, x13
-; SDAG-NEXT:    lsl x5, x12, #1
 ; SDAG-NEXT:    lsr x9, x9, x8
 ; SDAG-NEXT:    stp x13, x3, [x0, #48]
 ; SDAG-NEXT:    lsl x13, x1, x15
 ; SDAG-NEXT:    lsr x23, x23, x8
+; SDAG-NEXT:    stp x4, x6, [x0, #64]
 ; SDAG-NEXT:    lsr x12, x12, x8
+; SDAG-NEXT:    lsl x4, x5, x15
 ; SDAG-NEXT:    lsr x8, x10, x8
 ; SDAG-NEXT:    lsl x10, x7, x15
-; SDAG-NEXT:    stp x4, x6, [x0, #64]
-; SDAG-NEXT:    lsl x4, x5, x15
 ; SDAG-NEXT:    orr x9, x9, x17
 ; SDAG-NEXT:    orr x11, x13, x11
-; SDAG-NEXT:    ldp x20, x19, [sp, #320] ; 16-byte Folded Reload
-; SDAG-NEXT:    stp x11, x9, [x0, #16]
-; SDAG-NEXT:    orr x9, x10, x23
 ; SDAG-NEXT:    orr x12, x12, x2
-; SDAG-NEXT:    ldp x22, x21, [sp, #304] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x16, x4, x16
-; SDAG-NEXT:    ldp x24, x23, [sp, #288] ; 16-byte Folded Reload
+; SDAG-NEXT:    stp x11, x9, [x0, #16]
 ; SDAG-NEXT:    orr x8, x8, x14
-; SDAG-NEXT:    ldp x26, x25, [sp, #272] ; 16-byte Folded Reload
+; SDAG-NEXT:    orr x9, x10, x23
 ; SDAG-NEXT:    stp x16, x12, [x0, #32]
 ; SDAG-NEXT:    stp x9, x8, [x0]
-; SDAG-NEXT:    add sp, sp, #336
+; SDAG-NEXT:    sub sp, x29, #80
+; SDAG-NEXT:    ldp x29, x30, [sp, #80] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x20, x19, [sp, #64] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x22, x21, [sp, #48] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x24, x23, [sp, #32] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x26, x25, [sp, #16] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x28, x27, [sp], #96 ; 16-byte Folded Reload
 ; SDAG-NEXT:    ret
 ;
 ; GISEL-LABEL: test_lshr_i1024:
@@ -3574,23 +3600,28 @@ entry:
 define void @test_ashr_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-LABEL: test_ashr_i1024:
 ; SDAG:       ; %bb.0: ; %entry
-; SDAG-NEXT:    sub sp, sp, #336
-; SDAG-NEXT:    stp x28, x27, [sp, #256] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x26, x25, [sp, #272] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x24, x23, [sp, #288] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x22, x21, [sp, #304] ; 16-byte Folded Spill
-; SDAG-NEXT:    stp x20, x19, [sp, #320] ; 16-byte Folded Spill
-; SDAG-NEXT:    .cfi_def_cfa_offset 336
-; SDAG-NEXT:    .cfi_offset w19, -8
-; SDAG-NEXT:    .cfi_offset w20, -16
-; SDAG-NEXT:    .cfi_offset w21, -24
-; SDAG-NEXT:    .cfi_offset w22, -32
-; SDAG-NEXT:    .cfi_offset w23, -40
-; SDAG-NEXT:    .cfi_offset w24, -48
-; SDAG-NEXT:    .cfi_offset w25, -56
-; SDAG-NEXT:    .cfi_offset w26, -64
-; SDAG-NEXT:    .cfi_offset w27, -72
-; SDAG-NEXT:    .cfi_offset w28, -80
+; SDAG-NEXT:    stp x28, x27, [sp, #-96]! ; 16-byte Folded Spill
+; SDAG-NEXT:    sub x9, sp, #256
+; SDAG-NEXT:    stp x26, x25, [sp, #16] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x24, x23, [sp, #32] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x22, x21, [sp, #48] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x20, x19, [sp, #64] ; 16-byte Folded Spill
+; SDAG-NEXT:    stp x29, x30, [sp, #80] ; 16-byte Folded Spill
+; SDAG-NEXT:    add x29, sp, #80
+; SDAG-NEXT:    and sp, x9, #0xffffffffffffffe0
+; SDAG-NEXT:    .cfi_def_cfa w29, 16
+; SDAG-NEXT:    .cfi_offset w30, -8
+; SDAG-NEXT:    .cfi_offset w29, -16
+; SDAG-NEXT:    .cfi_offset w19, -24
+; SDAG-NEXT:    .cfi_offset w20, -32
+; SDAG-NEXT:    .cfi_offset w21, -40
+; SDAG-NEXT:    .cfi_offset w22, -48
+; SDAG-NEXT:    .cfi_offset w23, -56
+; SDAG-NEXT:    .cfi_offset w24, -64
+; SDAG-NEXT:    .cfi_offset w25, -72
+; SDAG-NEXT:    .cfi_offset w26, -80
+; SDAG-NEXT:    .cfi_offset w27, -88
+; SDAG-NEXT:    .cfi_offset w28, -96
 ; SDAG-NEXT:    ldp x8, x9, [x1, #112]
 ; SDAG-NEXT:    mov x11, sp
 ; SDAG-NEXT:    ldp q0, q1, [x1]
@@ -3659,7 +3690,6 @@ define void @test_ashr_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    lsl x1, x27, x1
 ; SDAG-NEXT:    lsl x23, x23, x15
 ; SDAG-NEXT:    orr x5, x22, x5
-; SDAG-NEXT:    ldp x28, x27, [sp, #256] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x19, x25, x19
 ; SDAG-NEXT:    lsl x25, x26, #1
 ; SDAG-NEXT:    orr x20, x23, x20
@@ -3676,32 +3706,34 @@ define void @test_ashr_i1024(ptr %result, ptr %input, i32 %shift) {
 ; SDAG-NEXT:    lsl x1, x9, #1
 ; SDAG-NEXT:    stp x7, x26, [x0, #112]
 ; SDAG-NEXT:    lsl x7, x10, #1
+; SDAG-NEXT:    lsl x5, x12, #1
 ; SDAG-NEXT:    orr x3, x3, x21
 ; SDAG-NEXT:    orr x13, x19, x13
-; SDAG-NEXT:    lsl x5, x12, #1
 ; SDAG-NEXT:    lsr x9, x9, x8
 ; SDAG-NEXT:    stp x13, x3, [x0, #48]
 ; SDAG-NEXT:    lsl x13, x1, x15
 ; SDAG-NEXT:    lsr x23, x23, x8
+; SDAG-NEXT:    stp x4, x6, [x0, #64]
 ; SDAG-NEXT:    lsr x12, x12, x8
+; SDAG-NEXT:    lsl x4, x5, x15
 ; SDAG-NEXT:    lsr x8, x10, x8
 ; SDAG-NEXT:    lsl x10, x7, x15
-; SDAG-NEXT:    stp x4, x6, [x0, #64]
-; SDAG-NEXT:    lsl x4, x5, x15
 ; SDAG-NEXT:    orr x9, x9, x17
 ; SDAG-NEXT:    orr x11, x13, x11
-; SDAG-NEXT:    ldp x20, x19, [sp, #320] ; 16-byte Folded Reload
-; SDAG-NEXT:    stp x11, x9, [x0, #16]
-; SDAG-NEXT:    orr x9, x10, x23
 ; SDAG-NEXT:    orr x12, x12, x2
-; SDAG-NEXT:    ldp x22, x21, [sp, #304] ; 16-byte Folded Reload
 ; SDAG-NEXT:    orr x16, x4, x16
-; SDAG-NEXT:    ldp x24, x23, [sp, #288] ; 16-byte Folded Reload
+; SDAG-NEXT:    stp x11, x9, [x0, #16]
 ; SDAG-NEXT:    orr x8, x8, x14
-; SDAG-NEXT:    ldp x26, x25, [sp, #272] ; 16-byte Folded Reload
+; SDAG-NEXT:    orr x9, x10, x23
 ; SDAG-NEXT:    stp x16, x12, [x0, #32]
 ; SDAG-NEXT:    stp x9, x8, [x0]
-; SDAG-NEXT:    add sp, sp, #336
+; SDAG-NEXT:    sub sp, x29, #80
+; SDAG-NEXT:    ldp x29, x30, [sp, #80] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x20, x19, [sp, #64] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x22, x21, [sp, #48] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x24, x23, [sp, #32] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x26, x25, [sp, #16] ; 16-byte Folded Reload
+; SDAG-NEXT:    ldp x28, x27, [sp], #96 ; 16-byte Folded Reload
 ; SDAG-NEXT:    ret
 ;
 ; GISEL-LABEL: test_ashr_i1024:

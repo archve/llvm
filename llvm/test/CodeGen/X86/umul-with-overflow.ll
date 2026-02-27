@@ -514,99 +514,117 @@ define i300 @test4(i300 %a, i300 %b) nounwind {
 ; X64-LABEL: test4:
 ; X64:       # %bb.0:
 ; X64-NEXT:    pushq %rbp
+; X64-NEXT:    movq %rsp, %rbp
 ; X64-NEXT:    pushq %r15
 ; X64-NEXT:    pushq %r14
 ; X64-NEXT:    pushq %r13
 ; X64-NEXT:    pushq %r12
 ; X64-NEXT:    pushq %rbx
-; X64-NEXT:    movq %r9, {{[-0-9]+}}(%r{{[sb]}}p) # 8-byte Spill
-; X64-NEXT:    movq %r8, %r11
-; X64-NEXT:    movq %rcx, %r8
-; X64-NEXT:    movq %rdx, %rcx
-; X64-NEXT:    movq {{[0-9]+}}(%rsp), %r12
-; X64-NEXT:    movq {{[0-9]+}}(%rsp), %r9
-; X64-NEXT:    movq %rsi, %rax
-; X64-NEXT:    mulq %r9
-; X64-NEXT:    movq %rdx, %rbx
-; X64-NEXT:    movq %rax, {{[-0-9]+}}(%r{{[sb]}}p) # 8-byte Spill
-; X64-NEXT:    movq %rcx, %rax
-; X64-NEXT:    mulq %r9
-; X64-NEXT:    movq %rdx, %r14
-; X64-NEXT:    movq %rax, %r15
-; X64-NEXT:    addq %rbx, %r15
-; X64-NEXT:    adcq $0, %r14
-; X64-NEXT:    movq %rsi, %rax
-; X64-NEXT:    mulq %r12
-; X64-NEXT:    movq %rdx, %rbp
-; X64-NEXT:    movq %rax, %rbx
-; X64-NEXT:    addq %r15, %rbx
-; X64-NEXT:    adcq %r14, %rbp
-; X64-NEXT:    setb %al
-; X64-NEXT:    movzbl %al, %r10d
-; X64-NEXT:    movq %rcx, %rax
-; X64-NEXT:    mulq %r12
-; X64-NEXT:    movq %rdx, %r12
-; X64-NEXT:    movq %rax, %r13
-; X64-NEXT:    addq %rbp, %r13
-; X64-NEXT:    adcq %r10, %r12
-; X64-NEXT:    movq %r8, %rax
-; X64-NEXT:    mulq %r9
+; X64-NEXT:    andq $-32, %rsp
+; X64-NEXT:    subq $256, %rsp # imm = 0x100
+; X64-NEXT:    movq %r9, %r13
+; X64-NEXT:    movq %r8, {{[-0-9]+}}(%r{{[sb]}}p) # 8-byte Spill
+; X64-NEXT:    movq %rcx, (%rsp) # 8-byte Spill
 ; X64-NEXT:    movq %rdx, %r15
-; X64-NEXT:    movq %rax, %r14
-; X64-NEXT:    movq %r11, %rax
-; X64-NEXT:    mulq %r9
-; X64-NEXT:    movq %rdx, %rbp
-; X64-NEXT:    movq %rax, %r10
-; X64-NEXT:    addq %r15, %r10
-; X64-NEXT:    adcq $0, %rbp
-; X64-NEXT:    movq %r8, %rax
-; X64-NEXT:    movq {{[0-9]+}}(%rsp), %r9
-; X64-NEXT:    mulq %r9
-; X64-NEXT:    movq %rax, %r15
-; X64-NEXT:    addq %r10, %r15
-; X64-NEXT:    adcq %rbp, %rdx
-; X64-NEXT:    imulq %r9, %r11
-; X64-NEXT:    movq {{[0-9]+}}(%rsp), %r9
-; X64-NEXT:    addq %r13, %r14
-; X64-NEXT:    adcq %r12, %r15
-; X64-NEXT:    adcq %rdx, %r11
-; X64-NEXT:    movq %rsi, %rax
-; X64-NEXT:    mulq %r9
-; X64-NEXT:    movq %rdx, %r10
-; X64-NEXT:    movq %rax, %r12
-; X64-NEXT:    movq %rcx, %rax
-; X64-NEXT:    mulq %r9
-; X64-NEXT:    movq %rdx, %r13
-; X64-NEXT:    movq %rax, %rbp
-; X64-NEXT:    addq %r10, %rbp
-; X64-NEXT:    adcq $0, %r13
-; X64-NEXT:    movq {{[0-9]+}}(%rsp), %r10
-; X64-NEXT:    movq %rsi, %rax
-; X64-NEXT:    mulq %r10
-; X64-NEXT:    addq %rbp, %rax
-; X64-NEXT:    adcq %r13, %rdx
-; X64-NEXT:    imulq %r10, %rcx
-; X64-NEXT:    addq %rdx, %rcx
-; X64-NEXT:    addq %r14, %r12
-; X64-NEXT:    adcq %r15, %rax
-; X64-NEXT:    adcq %r11, %rcx
-; X64-NEXT:    imulq %r9, %r8
+; X64-NEXT:    movq %rdx, {{[-0-9]+}}(%r{{[sb]}}p) # 8-byte Spill
+; X64-NEXT:    movq %rsi, %r14
+; X64-NEXT:    movq %rdi, %rbx
+; X64-NEXT:    movabsq $17592186044415, %r12 # imm = 0xFFFFFFFFFFF
+; X64-NEXT:    andq %r12, %r13
+; X64-NEXT:    andq 48(%rbp), %r12
+; X64-NEXT:    movq 16(%rbp), %r9
+; X64-NEXT:    subq $8, %rsp
+; X64-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-NEXT:    movq %rcx, %rsi
+; X64-NEXT:    movq %r8, %rdx
+; X64-NEXT:    xorl %ecx, %ecx
+; X64-NEXT:    xorl %r8d, %r8d
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq 24(%rbp)
+; X64-NEXT:    callq __multi5@PLT
+; X64-NEXT:    addq $24, %rsp
+; X64-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-NEXT:    movq %r14, {{[-0-9]+}}(%r{{[sb]}}p) # 8-byte Spill
+; X64-NEXT:    movq %r14, %rsi
+; X64-NEXT:    movq %r15, %rdx
+; X64-NEXT:    xorl %ecx, %ecx
+; X64-NEXT:    xorl %r8d, %r8d
+; X64-NEXT:    movq 16(%rbp), %r9
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq 24(%rbp)
+; X64-NEXT:    callq __multi5@PLT
+; X64-NEXT:    addq $24, %rsp
+; X64-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-NEXT:    movq %r14, %rsi
+; X64-NEXT:    movq %r15, %rdx
+; X64-NEXT:    xorl %ecx, %ecx
+; X64-NEXT:    xorl %r8d, %r8d
+; X64-NEXT:    movq 32(%rbp), %r15
+; X64-NEXT:    movq %r15, %r9
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    movq 40(%rbp), %r14
+; X64-NEXT:    pushq %r14
+; X64-NEXT:    callq __multi5@PLT
+; X64-NEXT:    addq $24, %rsp
+; X64-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-NEXT:    movq {{[-0-9]+}}(%r{{[sb]}}p), %rsi # 8-byte Reload
 ; X64-NEXT:    movq {{[-0-9]+}}(%r{{[sb]}}p), %rdx # 8-byte Reload
-; X64-NEXT:    imulq {{[0-9]+}}(%rsp), %rdx
-; X64-NEXT:    imulq {{[0-9]+}}(%rsp), %rsi
-; X64-NEXT:    addq %rdx, %rsi
-; X64-NEXT:    addq %r8, %rsi
-; X64-NEXT:    addq %rcx, %rsi
-; X64-NEXT:    movq %rbx, 8(%rdi)
-; X64-NEXT:    movq {{[-0-9]+}}(%r{{[sb]}}p), %rcx # 8-byte Reload
-; X64-NEXT:    movq %rcx, (%rdi)
-; X64-NEXT:    movq %r12, 16(%rdi)
-; X64-NEXT:    movq %rax, 24(%rdi)
-; X64-NEXT:    movl %esi, 32(%rdi)
+; X64-NEXT:    xorl %ecx, %ecx
+; X64-NEXT:    xorl %r8d, %r8d
+; X64-NEXT:    movq %r15, %r9
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq %r14
+; X64-NEXT:    callq __multi5@PLT
+; X64-NEXT:    addq $24, %rsp
+; X64-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-NEXT:    movq %r13, %rsi
+; X64-NEXT:    xorl %edx, %edx
+; X64-NEXT:    xorl %ecx, %ecx
+; X64-NEXT:    xorl %r8d, %r8d
+; X64-NEXT:    movq 16(%rbp), %r9
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq 24(%rbp)
+; X64-NEXT:    callq __multi5@PLT
+; X64-NEXT:    addq $24, %rsp
+; X64-NEXT:    leaq {{[0-9]+}}(%rsp), %rdi
+; X64-NEXT:    movq %r12, %rsi
+; X64-NEXT:    xorl %edx, %edx
+; X64-NEXT:    xorl %ecx, %ecx
+; X64-NEXT:    xorl %r8d, %r8d
+; X64-NEXT:    movq {{[-0-9]+}}(%r{{[sb]}}p), %r9 # 8-byte Reload
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq $0
+; X64-NEXT:    pushq {{[-0-9]+}}(%r{{[sb]}}p) # 8-byte Folded Reload
+; X64-NEXT:    callq __multi5@PLT
+; X64-NEXT:    addq $32, %rsp
+; X64-NEXT:    movq {{[0-9]+}}(%rsp), %rax
+; X64-NEXT:    movq {{[0-9]+}}(%rsp), %rcx
+; X64-NEXT:    movq {{[0-9]+}}(%rsp), %rdx
+; X64-NEXT:    addq {{[0-9]+}}(%rsp), %rcx
+; X64-NEXT:    adcq {{[0-9]+}}(%rsp), %rdx
+; X64-NEXT:    adcq $0, %rax
+; X64-NEXT:    addq {{[0-9]+}}(%rsp), %rcx
+; X64-NEXT:    adcq {{[0-9]+}}(%rsp), %rdx
+; X64-NEXT:    adcq {{[0-9]+}}(%rsp), %rax
+; X64-NEXT:    addq {{[0-9]+}}(%rsp), %rax
+; X64-NEXT:    movq {{[0-9]+}}(%rsp), %rsi
+; X64-NEXT:    addq {{[0-9]+}}(%rsp), %rsi
+; X64-NEXT:    addq %rax, %rsi
+; X64-NEXT:    movaps {{[0-9]+}}(%rsp), %xmm0
+; X64-NEXT:    movaps %xmm0, (%rbx)
+; X64-NEXT:    movq %rcx, 16(%rbx)
+; X64-NEXT:    movq %rdx, 24(%rbx)
+; X64-NEXT:    movl %esi, 32(%rbx)
 ; X64-NEXT:    shrq $32, %rsi
 ; X64-NEXT:    andl $4095, %esi # imm = 0xFFF
-; X64-NEXT:    movw %si, 36(%rdi)
-; X64-NEXT:    movq %rdi, %rax
+; X64-NEXT:    movw %si, 36(%rbx)
+; X64-NEXT:    movq %rbx, %rax
+; X64-NEXT:    leaq -40(%rbp), %rsp
 ; X64-NEXT:    popq %rbx
 ; X64-NEXT:    popq %r12
 ; X64-NEXT:    popq %r13

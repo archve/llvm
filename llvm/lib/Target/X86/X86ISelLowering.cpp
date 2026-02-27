@@ -173,9 +173,9 @@ X86TargetLowering::X86TargetLowering(const X86TargetMachine &TM,
   else
     setMaxAtomicSizeInBitsSupported(32);
 
-  setMaxDivRemBitWidthSupported(Subtarget.is64Bit() ? 128 : 64);
+  setMaxDivRemBitWidthSupported(Subtarget.is64Bit() ? 256 : 64);
 
-  setMaxLargeFPConvertBitWidthSupported(128);
+  setMaxLargeFPConvertBitWidthSupported(Subtarget.is64Bit() ? 256 : 128);
 
   // Set up the register classes.
   addRegisterClass(MVT::i8, &X86::GR8RegClass);

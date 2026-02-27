@@ -1821,6 +1821,10 @@ void X86_64ABIInfo::classify(QualType Ty, uint64_t OffsetBase, Class &Lo,
     } else if (k == BuiltinType::Int128 || k == BuiltinType::UInt128) {
       Lo = Integer;
       Hi = Integer;
+    } else if (k == BuiltinType::Int256 || k == BuiltinType::UInt256) {
+      // Exceeds 2 eightbytes; cannot be classified in registers per SysV ABI.
+      Lo = Memory;
+      Hi = Memory;
     } else if (k >= BuiltinType::Bool && k <= BuiltinType::LongLong) {
       Current = Integer;
     } else if (k == BuiltinType::Float || k == BuiltinType::Double ||
@@ -1926,7 +1930,9 @@ void X86_64ABIInfo::classify(QualType Ty, uint64_t OffsetBase, Class &Lo,
       // gcc passes 256 and 512 bit <X x __int128> vectors in memory. :(
       if (passInt128VectorsInMem() && Size != 128 &&
           (ElementType->isSpecificBuiltinType(BuiltinType::Int128) ||
-           ElementType->isSpecificBuiltinType(BuiltinType::UInt128)))
+           ElementType->isSpecificBuiltinType(BuiltinType::UInt128) ||
+           ElementType->isSpecificBuiltinType(BuiltinType::Int256) ||
+           ElementType->isSpecificBuiltinType(BuiltinType::UInt256)))
         return;
 
       // Arguments of 256-bits are split into four eightbyte chunks. The
@@ -2205,7 +2211,9 @@ bool X86_64ABIInfo::IsIllegalVectorType(QualType Ty) const {
     QualType EltTy = VecTy->getElementType();
     if (passInt128VectorsInMem() &&
         (EltTy->isSpecificBuiltinType(BuiltinType::Int128) ||
-         EltTy->isSpecificBuiltinType(BuiltinType::UInt128)))
+         EltTy->isSpecificBuiltinType(BuiltinType::UInt128) ||
+         EltTy->isSpecificBuiltinType(BuiltinType::Int256) ||
+         EltTy->isSpecificBuiltinType(BuiltinType::UInt256)))
       return true;
   }
 
@@ -3419,6 +3427,13 @@ ABIArgInfo WinX86_64ABIInfo::classify(QualType Ty, unsigned &FreeSSERegs,
       // See https://gcc.gnu.org/bugzilla/show_bug.cgi?id=115054#c8.
       return ABIArgInfo::getDirect(llvm::FixedVectorType::get(
           llvm::Type::getInt64Ty(getVMContext()), 2));
+
+    case BuiltinType::Int256:
+    case BuiltinType::UInt256:
+      // > 8 bytes non-float/vector: passed indirectly on Win64.
+      return ABIArgInfo::getIndirect(
+          Align, /*AddrSpace=*/getDataLayout().getAllocaAddrSpace(),
+          /*ByVal=*/false);
 
     default:
       break;

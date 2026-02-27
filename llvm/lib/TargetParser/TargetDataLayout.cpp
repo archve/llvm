@@ -85,25 +85,25 @@ static std::string computeAArch64DataLayout(const Triple &TT) {
     if (TT.getArch() == Triple::aarch64_32)
       return "e-m:o-p:32:32-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-"
              "n32:64-S128-Fn32";
-    return "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-"
-           "Fn32";
+    return "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-i256:256-"
+           "n32:64-S128-Fn32";
   }
   if (TT.isOSBinFormatCOFF())
     return "e-m:w-p270:32:32-p271:32:32-p272:64:64-p:64:64-i32:32-i64:64-i128:"
-           "128-n32:64-S128-Fn32";
+           "128-i256:256-n32:64-S128-Fn32";
   std::string Endian = TT.isLittleEndian() ? "e" : "E";
   std::string Ptr32 = TT.getEnvironment() == Triple::GNUILP32 ? "-p:32:32" : "";
   return Endian + "-m:e" + Ptr32 +
          "-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-"
-         "n32:64-S128-Fn32";
+         "i256:256-n32:64-S128-Fn32";
 }
 
 // DataLayout: little or big endian
 static std::string computeBPFDataLayout(const Triple &TT) {
   if (TT.getArch() == Triple::bpfeb)
-    return "E-m:e-p:64:64-i64:64-i128:128-n32:64-S128";
+    return "E-m:e-p:64:64-i64:64-i128:128-i256:256-n32:64-S128";
   else
-    return "e-m:e-p:64:64-i64:64-i128:128-n32:64-S128";
+    return "e-m:e-p:64:64-i64:64-i128:128-i256:256-n32:64-S128";
 }
 
 static std::string computeCSKYDataLayout(const Triple &TT) {
@@ -117,7 +117,7 @@ static std::string computeCSKYDataLayout(const Triple &TT) {
 
 static std::string computeLoongArchDataLayout(const Triple &TT) {
   if (TT.isLoongArch64())
-    return "e-m:e-p:64:64-i64:64-i128:128-n32:64-S128";
+    return "e-m:e-p:64:64-i64:64-i128:128-i256:256-n32:64-S128";
   assert(TT.isLoongArch32() && "only LA32 and LA64 are currently supported");
   return "e-m:e-p:32:32-i64:64-n32-S128";
 }
@@ -200,9 +200,12 @@ static std::string computeMipsDataLayout(const Triple &TT, StringRef ABIName) {
   // 32 bit registers are always available and the stack is at least 64 bit
   // aligned. On N64 64 bit registers are also available and the stack is
   // 128 bit aligned.
-  if (ABI == MipsABI::N64 || ABI == MipsABI::N32)
-    Ret += "-i128:128-n32:64-S128";
-  else
+  if (ABI == MipsABI::N64 || ABI == MipsABI::N32) {
+    Ret += "-i128:128";
+    if (ABI == MipsABI::N64)
+      Ret += "-i256:256";
+    Ret += "-n32:64-S128";
+  } else
     Ret += "-n32-S64";
 
   return Ret;
@@ -242,9 +245,13 @@ static std::string computePowerDataLayout(const Triple &T, StringRef ABIName) {
   Ret += "-i64:64";
 
   // PPC64 has 32 and 64 bit registers, PPC32 has only 32 bit ones.
-  if (is64Bit)
-    Ret += "-i128:128-n32:64";
-  else
+  if (is64Bit) {
+    Ret += "-i128:128";
+    // PS3 (Lv2) is a PPC64 machine with 32-bit pointers — no __int256.
+    if (T.getOS() != Triple::Lv2)
+      Ret += "-i256:256";
+    Ret += "-n32:64";
+  } else
     Ret += "-n32";
 
   // The ABI alignment for doubles on AIX is 4 bytes.
@@ -298,7 +305,7 @@ static std::string computeRISCVDataLayout(const Triple &TT, StringRef ABIName) {
 
   // Pointer and integer sizes.
   if (TT.isRISCV64()) {
-    Ret += "-p:64:64-i64:64-i128:128";
+    Ret += "-p:64:64-i64:64-i128:128-i256:256";
     Ret += "-n32:64";
   } else {
     assert(TT.isRISCV32() && "only RV32 and RV64 are currently supported");
@@ -335,6 +342,8 @@ static std::string computeSparcDataLayout(const Triple &T) {
   // Alignments for 128 bit integers.
   // This is not specified in the ABI document but is the de facto standard.
   Ret += "-i128:128";
+  if (Is64Bit)
+    Ret += "-i256:256";
 
   // On SparcV9 128 floats are aligned to 128 bits, on others only to 64.
   // On SparcV9 registers can hold 64 or 32 bits, on others only 32.
@@ -410,8 +419,11 @@ static std::string computeX86DataLayout(const Triple &TT) {
   // Some ABIs align 64 bit integers and doubles to 64 bits, others to 32.
   // 128 bit integers are not specified in the 32-bit ABIs but are used
   // internally for lowering f128, so we match the alignment to that.
-  if (Is64Bit || TT.isOSWindows())
+  if (Is64Bit || TT.isOSWindows()) {
     Ret += "-i64:64-i128:128";
+    if (Is64Bit)
+      Ret += "-i256:256";
+  }
   else if (TT.isOSIAMCU())
     Ret += "-i64:32-f64:32";
   else
@@ -499,14 +511,16 @@ static std::string computeLanaiDataLayout() {
 
 static std::string computeWebAssemblyDataLayout(const Triple &TT) {
   return TT.getArch() == Triple::wasm64
-             ? (TT.isOSEmscripten() ? "e-m:e-p:64:64-p10:8:8-p20:8:8-i64:64-"
-                                      "i128:128-f128:64-n32:64-S128-ni:1:10:20"
-                                    : "e-m:e-p:64:64-p10:8:8-p20:8:8-i64:64-"
-                                      "i128:128-n32:64-S128-ni:1:10:20")
-             : (TT.isOSEmscripten() ? "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-"
-                                      "i128:128-f128:64-n32:64-S128-ni:1:10:20"
-                                    : "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-"
-                                      "i128:128-n32:64-S128-ni:1:10:20");
+             ? (TT.isOSEmscripten()
+                    ? "e-m:e-p:64:64-p10:8:8-p20:8:8-i64:64-"
+                      "i128:128-i256:256-f128:64-n32:64-S128-ni:1:10:20"
+                    : "e-m:e-p:64:64-p10:8:8-p20:8:8-i64:64-"
+                      "i128:128-i256:256-n32:64-S128-ni:1:10:20")
+             : (TT.isOSEmscripten()
+                    ? "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-"
+                      "i128:128-f128:64-n32:64-S128-ni:1:10:20"
+                    : "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-"
+                      "i128:128-n32:64-S128-ni:1:10:20");
 }
 
 static std::string computeVEDataLayout(const Triple &T) {

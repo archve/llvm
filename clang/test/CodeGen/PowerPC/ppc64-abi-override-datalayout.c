@@ -5,4 +5,4 @@
 // Make sure that overriding the ABI to ELFv2 on a target that defaults to
 // ELFv1 changes the data layout:
 
-// CHECK: target datalayout = "E-m:e-Fn32-i64:64-i128:128-n32:64-S128-v256:256:256-v512:512:512"
+// CHECK: target datalayout = "E-m:e-Fn32-i64:64-i128:128-i256:256-n32:64-S128-v256:256:256-v512:512:512"
