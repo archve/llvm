@@ -4020,9 +4020,13 @@ public:
   ~VPScalarIVStepsRecipe() override = default;
 
   VPScalarIVStepsRecipe *clone() override {
-    return new VPScalarIVStepsRecipe(getOperand(0), getOperand(1),
-                                     getOperand(2), InductionOpcode,
-                                     getFastMathFlags(), getDebugLoc());
+    auto *NewR = new VPScalarIVStepsRecipe(
+        getOperand(0), getOperand(1), getOperand(2), InductionOpcode,
+        getFastMathFlags(),
+        getDebugLoc());
+    if (VPValue *StartIndex = getStartIndex())
+      NewR->addOperand(StartIndex);
+    return NewR;
   }
 
   VP_CLASSOF_IMPL(VPRecipeBase::VPScalarIVStepsSC)
@@ -4047,6 +4051,12 @@ public:
   /// unrolling.
   VPValue *getStartIndex() const {
     return getNumOperands() == 4 ? getOperand(3) : nullptr;
+  }
+
+  /// Set the StartIndex.
+  void setStartIndex(VPValue *StartIndex) {
+    assert(getNumOperands() == 4 && "must have a StartIndex operand");
+    setOperand(3, StartIndex);
   }
 
   /// Returns true if the recipe only uses the first lane of operand \p Op.

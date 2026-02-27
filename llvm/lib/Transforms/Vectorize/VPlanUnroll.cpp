@@ -53,9 +53,6 @@ class UnrollState {
   /// Unroll replicate region \p VPR by cloning the region UF - 1 times.
   void unrollReplicateRegionByUF(VPRegionBlock *VPR);
 
-  /// Add a start index operand to \p Steps for \p Part.
-  void addStartIndexForScalarSteps(VPScalarIVStepsRecipe *Steps, unsigned Part);
-
   /// Unroll recipe \p R by cloning it UF - 1 times, unless it is uniform across
   /// all parts.
   void unrollRecipeByUF(VPRecipeBase &R);
@@ -126,8 +123,9 @@ public:
 };
 } // namespace
 
-void UnrollState::addStartIndexForScalarSteps(VPScalarIVStepsRecipe *Steps,
-                                              unsigned Part) {
+static void addStartIndexForScalarSteps(VPScalarIVStepsRecipe *Steps,
+                                        unsigned Part, VPlan &Plan,
+                                        VPTypeAnalysis &TypeInfo) {
   if (Part == 0)
     return;
 
@@ -167,7 +165,7 @@ void UnrollState::unrollReplicateRegionByUF(VPRegionBlock *VPR) {
       for (const auto &[PartIR, Part0R] : zip(*PartIVPBB, *Part0VPBB)) {
         remapOperands(&PartIR, Part);
         if (auto *Steps = dyn_cast<VPScalarIVStepsRecipe>(&PartIR))
-          addStartIndexForScalarSteps(Steps, Part);
+          addStartIndexForScalarSteps(Steps, Part, Plan, TypeInfo);
 
         addRecipeForPart(&Part0R, &PartIR, Part);
       }
@@ -370,7 +368,7 @@ void UnrollState::unrollRecipeByUF(VPRecipeBase &R) {
     remapOperands(Copy, Part);
 
     if (auto *ScalarIVSteps = dyn_cast<VPScalarIVStepsRecipe>(Copy))
-      addStartIndexForScalarSteps(ScalarIVSteps, Part);
+      addStartIndexForScalarSteps(ScalarIVSteps, Part, Plan, TypeInfo);
 
     // Add operand indicating the part to generate code for, to recipes still
     // requiring it.
@@ -526,9 +524,9 @@ void VPlanTransforms::unrollByUF(VPlan &Plan, unsigned UF) {
   VPlanTransforms::removeDeadRecipes(Plan);
 }
 
-/// Create a single-scalar clone of \p DefR (must be a VPReplicateRecipe or
-/// VPInstruction) for lane \p Lane. Use \p Def2LaneDefs to look up scalar
-/// definitions for operands of \DefR.
+/// Create a single-scalar clone of \p DefR (must be a VPReplicateRecipe,
+/// VPInstruction or VPScalarIVStepsRecipe) for lane \p Lane. Use \p
+/// Def2LaneDefs to look up scalar definitions for operands of \DefR.
 static VPValue *
 cloneForLane(VPlan &Plan, VPBuilder &Builder, Type *IdxTy,
              VPSingleDefRecipe *DefR, VPLane Lane,
@@ -589,11 +587,30 @@ cloneForLane(VPlan &Plan, VPBuilder &Builder, Type *IdxTy,
                                 /*IsSingleScalar=*/true, /*Mask=*/nullptr,
                                 *RepR, *RepR, RepR->getDebugLoc());
   } else {
-    assert(isa<VPInstruction>(DefR) &&
-           "DefR must be a VPReplicateRecipe or VPInstruction");
+    assert((isa<VPInstruction, VPScalarIVStepsRecipe>(DefR)) &&
+           "DefR must be a VPReplicateRecipe, VPInstruction or "
+           "VPScalarIVStepsRecipe");
     New = DefR->clone();
     for (const auto &[Idx, Op] : enumerate(NewOps)) {
       New->setOperand(Idx, Op);
+    }
+    if (auto *Steps = dyn_cast<VPScalarIVStepsRecipe>(New)) {
+      if (Lane.getKnownLane() != 0) {
+        VPTypeAnalysis TypeInfo(Plan);
+        Type *BaseIVTy = TypeInfo.inferScalarType(DefR->getOperand(0));
+        VPValue *LaneOffset = Plan.getConstantInt(
+            APInt(IdxTy->getScalarSizeInBits(), Lane.getKnownLane())
+                .sextOrTrunc(BaseIVTy->getScalarSizeInBits()));
+
+        if (VPValue *StartIndex = Steps->getStartIndex()) {
+          // Add lane offset to the existing start index.
+          VPBuilder Builder(DefR);
+          Steps->setOperand(3, Builder.createAdd(StartIndex, LaneOffset));
+        } else {
+          // No start index yet, add lane offset as the start index.
+          Steps->addOperand(LaneOffset);
+        }
+      }
     }
   }
   New->insertBefore(DefR);
@@ -624,7 +641,7 @@ void VPlanTransforms::replicateByVF(VPlan &Plan, ElementCount VF) {
   SmallVector<VPRecipeBase *> ToRemove;
   for (VPBasicBlock *VPBB : VPBBsToUnroll) {
     for (VPRecipeBase &R : make_early_inc_range(*VPBB)) {
-      if (!isa<VPInstruction, VPReplicateRecipe>(&R) ||
+      if (!isa<VPInstruction, VPReplicateRecipe, VPScalarIVStepsRecipe>(&R) ||
           (isa<VPReplicateRecipe>(&R) &&
            cast<VPReplicateRecipe>(&R)->isSingleScalar()) ||
           (isa<VPInstruction>(&R) &&
