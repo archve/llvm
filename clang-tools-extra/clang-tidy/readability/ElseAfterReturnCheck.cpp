@@ -169,16 +169,25 @@ void ElseAfterReturnCheck::registerMatchers(MatchFinder *Finder) {
   const auto InterruptsControlFlow = stmt(anyOf(
       returnStmt().bind(InterruptingStr), continueStmt().bind(InterruptingStr),
       breakStmt().bind(InterruptingStr), cxxThrowExpr().bind(InterruptingStr)));
-  Finder->addMatcher(
-      compoundStmt(
-          forEach(ifStmt(unless(isConstexpr()), unless(isConsteval()),
-                         hasThen(stmt(
-                             anyOf(InterruptsControlFlow,
-                                   compoundStmt(has(InterruptsControlFlow))))),
-                         hasElse(stmt().bind("else")))
-                      .bind("if")))
-          .bind("cs"),
-      this);
+
+  const auto IfWithInterruptingThenElse =
+      ifStmt(unless(isConstexpr()), unless(isConsteval()),
+             hasThen(stmt(anyOf(InterruptsControlFlow,
+                                compoundStmt(has(InterruptsControlFlow))))),
+             hasElse(stmt().bind("else")))
+          .bind("if");
+
+  const auto SwitchCaseWithTargetIf = switchCase(anyOf(
+      switchCase(has(IfWithInterruptingThenElse)),
+      switchCase(hasDescendant(switchCase(has(IfWithInterruptingThenElse))))));
+
+  const auto LabelWithTargetIf = labelStmt(has(IfWithInterruptingThenElse));
+
+  Finder->addMatcher(compoundStmt(forEach(stmt(anyOf(IfWithInterruptingThenElse,
+                                                     SwitchCaseWithTargetIf,
+                                                     LabelWithTargetIf))))
+                         .bind("cs"),
+                     this);
 }
 
 static bool hasPreprocessorBranchEndBetweenLocations(
