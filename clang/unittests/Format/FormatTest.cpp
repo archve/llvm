@@ -4895,6 +4895,129 @@ TEST_F(FormatTest, FormatTryCatch) {
   verifyIncompleteFormat("try {} catch (");
 }
 
+TEST_F(FormatTest, TryMacros) {
+  FormatStyle Style = getLLVMStyle();
+  Style.TryMacros.push_back("KJ_TRY");
+  Style.TryMacros.push_back("JSG_TRY");
+  Style.CatchMacros.push_back("KJ_CATCH");
+  Style.CatchMacros.push_back("JSG_CATCH");
+
+  verifyFormat("KJ_TRY {\n"
+               "  doStuff();\n"
+               "} KJ_CATCH (e) {\n"
+               "  handleError();\n"
+               "}",
+               Style);
+
+  verifyFormat("JSG_TRY (js) {\n"
+               "  doStuff();\n"
+               "} JSG_CATCH (e) {\n"
+               "  handleError();\n"
+               "}",
+               Style);
+
+  verifyFormat("JSG_TRY (js) {\n"
+               "  doStuff();\n"
+               "} JSG_CATCH (e, js) {\n"
+               "  handleError();\n"
+               "}",
+               Style);
+
+  verifyFormat("KJ_TRY {\n"
+               "  doStuff();\n"
+               "} KJ_CATCH {\n"
+               "  handleError();\n"
+               "}",
+               Style);
+
+  verifyFormat("KJ_TRY {\n"
+               "  doStuff();\n"
+               "} KJ_CATCH (e1) {\n"
+               "  handleError1();\n"
+               "} KJ_CATCH (e2) {\n"
+               "  handleError2();\n"
+               "}",
+               Style);
+
+  verifyFormat("try {\n"
+               "  doStuff();\n"
+               "} catch (const std::exception &e) {\n"
+               "  handleError();\n"
+               "}",
+               Style);
+
+  verifyFormat("KJ_TRY {\n"
+               "} KJ_CATCH (e) {\n"
+               "}",
+               Style);
+
+  verifyFormat("KJ_TRY {\n"
+               "  KJ_TRY {\n"
+               "    doStuff();\n"
+               "  } KJ_CATCH (inner) {\n"
+               "    handleInner();\n"
+               "  }\n"
+               "} KJ_CATCH (outer) {\n"
+               "  handleOuter();\n"
+               "}",
+               Style);
+
+  verifyFormat("KJ_TRY /* comment */ {\n"
+               "} KJ_CATCH (e) {\n"
+               "}",
+               Style);
+
+  verifyIncompleteFormat("KJ_TRY {} KJ_CATCH(", Style);
+
+  FormatStyle WrappedStyle = Style;
+  WrappedStyle.BraceWrapping.BeforeCatch = true;
+  WrappedStyle.BreakBeforeBraces = FormatStyle::BS_Custom;
+  verifyFormat("KJ_TRY {\n"
+               "  doStuff();\n"
+               "}\n"
+               "KJ_CATCH (e) {\n"
+               "  handleError();\n"
+               "}",
+               WrappedStyle);
+
+  verifyFormat("JSG_TRY (js) {\n"
+               "  doStuff();\n"
+               "}\n"
+               "JSG_CATCH (e, js) {\n"
+               "  handleError();\n"
+               "}",
+               WrappedStyle);
+
+  FormatStyle ExceptMacros = Style;
+  ExceptMacros.SpaceBeforeParens =
+      FormatStyle::SBPO_ControlStatementsExceptControlMacros;
+  verifyFormat("KJ_TRY {\n"
+               "} KJ_CATCH(e) {\n"
+               "}",
+               ExceptMacros);
+  verifyFormat("try {\n"
+               "} catch (...) {\n"
+               "}",
+               ExceptMacros);
+
+  FormatStyle CustomSpace = Style;
+  CustomSpace.SpaceBeforeParens = FormatStyle::SBPO_Custom;
+  CustomSpace.SpaceBeforeParensOptions = {};
+  CustomSpace.SpaceBeforeParensOptions.AfterTryMacros = true;
+  CustomSpace.SpaceBeforeParensOptions.AfterCatchMacros = false;
+  verifyFormat("JSG_TRY (js) {\n"
+               "} JSG_CATCH(e) {\n"
+               "}",
+               CustomSpace);
+
+  CustomSpace.SpaceBeforeParensOptions.AfterTryMacros = false;
+  CustomSpace.SpaceBeforeParensOptions.AfterCatchMacros = true;
+  verifyFormat("JSG_TRY(js) {\n"
+               "} JSG_CATCH (e) {\n"
+               "}",
+               CustomSpace);
+}
+
 TEST_F(FormatTest, FormatTryAsAVariable) {
   verifyFormat("int try;");
   verifyFormat("int try, size;");

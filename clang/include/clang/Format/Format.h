@@ -2633,6 +2633,30 @@ struct FormatStyle {
   /// \version 3.9
   bool BreakStringLiterals;
 
+  /// A vector of macros that should be interpreted as catch blocks
+  /// instead of as function calls.
+  ///
+  /// These are expected to be macros of the form:
+  /// \code
+  ///   TRY_MACRO(...) {
+  ///     ...
+  ///   } CATCH_MACRO(...) {
+  ///     ...
+  ///   }
+  /// \endcode
+  ///
+  /// The parenthesized arguments are optional for both try and catch macros.
+  ///
+  /// In the .clang-format configuration file, this can be configured like:
+  /// \code{.yaml}
+  ///   CatchMacros: [CATCH_MACRO]
+  /// \endcode
+  ///
+  /// For example: `KJ_CATCH
+  /// <https://github.com/capnproto/capnproto/blob/master/kjdoc/tour.md#throwing-and-catching-exceptions>`_
+  /// \version 23
+  std::vector<std::string> CatchMacros;
+
   /// The column limit.
   ///
   /// A column limit of ``0`` means that there is no column limit. In this case,
@@ -5044,6 +5068,13 @@ struct FormatStyle {
   ///     AfterFunctionDefinitionName: true
   /// \endcode
   struct SpaceBeforeParensCustom {
+    /// If ``true``, put space between catch macros and opening parentheses.
+    /// \code
+    ///    true:                                  false:
+    ///    CATCH (...)                     vs.    CATCH(...)
+    ///      <catch-body>                           <catch-body>
+    /// \endcode
+    bool AfterCatchMacros;
     /// If ``true``, put space between control statement keywords
     /// (for/if/while...) and opening parentheses.
     /// \code
@@ -5121,6 +5152,13 @@ struct FormatStyle {
     ///                }                                      }
     /// \endcode
     bool AfterRequiresInExpression;
+    /// If ``true``, put space between try macros and opening parentheses.
+    /// \code
+    ///    true:                                  false:
+    ///    TRY (...)                       vs.    TRY(...)
+    ///      <try-body>                             <try-body>
+    /// \endcode
+    bool AfterTryMacros;
     /// If ``true``, put a space before opening parentheses only if the
     /// parentheses are not empty.
     /// \code
@@ -5131,15 +5169,17 @@ struct FormatStyle {
     bool BeforeNonEmptyParentheses;
 
     SpaceBeforeParensCustom()
-        : AfterControlStatements(false), AfterForeachMacros(false),
-          AfterFunctionDeclarationName(false),
+        : AfterCatchMacros(false), AfterControlStatements(false),
+          AfterForeachMacros(false), AfterFunctionDeclarationName(false),
           AfterFunctionDefinitionName(false), AfterIfMacros(false),
           AfterNot(false), AfterOverloadedOperator(false),
           AfterPlacementOperator(true), AfterRequiresInClause(false),
-          AfterRequiresInExpression(false), BeforeNonEmptyParentheses(false) {}
+          AfterRequiresInExpression(false), AfterTryMacros(false),
+          BeforeNonEmptyParentheses(false) {}
 
     bool operator==(const SpaceBeforeParensCustom &Other) const {
-      return AfterControlStatements == Other.AfterControlStatements &&
+      return AfterCatchMacros == Other.AfterCatchMacros &&
+             AfterControlStatements == Other.AfterControlStatements &&
              AfterForeachMacros == Other.AfterForeachMacros &&
              AfterFunctionDeclarationName ==
                  Other.AfterFunctionDeclarationName &&
@@ -5150,6 +5190,7 @@ struct FormatStyle {
              AfterPlacementOperator == Other.AfterPlacementOperator &&
              AfterRequiresInClause == Other.AfterRequiresInClause &&
              AfterRequiresInExpression == Other.AfterRequiresInExpression &&
+             AfterTryMacros == Other.AfterTryMacros &&
              BeforeNonEmptyParentheses == Other.BeforeNonEmptyParentheses;
     }
   };
@@ -5605,6 +5646,30 @@ struct FormatStyle {
   /// \version 20
   std::vector<std::string> TemplateNames;
 
+  /// A vector of macros that should be interpreted as try blocks
+  /// instead of as function calls.
+  ///
+  /// These are expected to be macros of the form:
+  /// \code
+  ///   TRY_MACRO(...) {
+  ///     ...
+  ///   } CATCH_MACRO(...) {
+  ///     ...
+  ///   }
+  /// \endcode
+  ///
+  /// The parenthesized arguments are optional for both try and catch macros.
+  ///
+  /// In the .clang-format configuration file, this can be configured like:
+  /// \code{.yaml}
+  ///   TryMacros: [TRY_MACRO]
+  /// \endcode
+  ///
+  /// For example: `KJ_TRY
+  /// <https://github.com/capnproto/capnproto/blob/master/kjdoc/tour.md#throwing-and-catching-exceptions>`_
+  /// \version 23
+  std::vector<std::string> TryMacros;
+
   /// A vector of non-keyword identifiers that should be interpreted as type
   /// names.
   ///
@@ -5810,7 +5875,8 @@ struct FormatStyle {
            BreakInheritanceList == R.BreakInheritanceList &&
            BreakStringLiterals == R.BreakStringLiterals &&
            BreakTemplateDeclarations == R.BreakTemplateDeclarations &&
-           ColumnLimit == R.ColumnLimit && CommentPragmas == R.CommentPragmas &&
+           CatchMacros == R.CatchMacros && ColumnLimit == R.ColumnLimit &&
+           CommentPragmas == R.CommentPragmas &&
            CompactNamespaces == R.CompactNamespaces &&
            ConstructorInitializerIndentWidth ==
                R.ConstructorInitializerIndentWidth &&
@@ -5935,8 +6001,9 @@ struct FormatStyle {
                R.TableGenBreakingDAGArgOperators &&
            TableGenBreakInsideDAGArg == R.TableGenBreakInsideDAGArg &&
            TabWidth == R.TabWidth && TemplateNames == R.TemplateNames &&
-           TypeNames == R.TypeNames && TypenameMacros == R.TypenameMacros &&
-           UseTab == R.UseTab && VariableTemplates == R.VariableTemplates &&
+           TryMacros == R.TryMacros && TypeNames == R.TypeNames &&
+           TypenameMacros == R.TypenameMacros && UseTab == R.UseTab &&
+           VariableTemplates == R.VariableTemplates &&
            VerilogBreakBetweenInstancePorts ==
                R.VerilogBreakBetweenInstancePorts &&
            WhitespaceSensitiveMacros == R.WhitespaceSensitiveMacros &&

@@ -63,6 +63,14 @@ FormatTokenLexer::FormatTokenLexer(
     auto Identifier = &IdentTable.get(NamespaceMacro);
     Macros.insert({Identifier, TT_NamespaceMacro});
   }
+  for (const std::string &TryMacro : Style.TryMacros) {
+    auto Identifier = &IdentTable.get(TryMacro);
+    Macros.insert({Identifier, TT_TryMacro});
+  }
+  for (const std::string &CatchMacro : Style.CatchMacros) {
+    auto Identifier = &IdentTable.get(CatchMacro);
+    Macros.insert({Identifier, TT_CatchMacro});
+  }
   for (const std::string &WhitespaceSensitiveMacro :
        Style.WhitespaceSensitiveMacros) {
     auto Identifier = &IdentTable.get(WhitespaceSensitiveMacro);
@@ -537,7 +545,7 @@ bool FormatTokenLexer::tryTransformTryUsageForC() {
   if (Tokens.size() < 2)
     return false;
   auto &Try = *(Tokens.end() - 2);
-  if (Try->isNot(tok::kw_try))
+  if (Try->isNot(tok::kw_try) || Try->is(TT_TryMacro))
     return false;
   auto &Next = *(Tokens.end() - 1);
   if (Next->isOneOf(tok::l_brace, tok::colon, tok::hash, tok::comment))
@@ -1471,6 +1479,10 @@ FormatToken *FormatTokenLexer::getNextToken() {
         // the tok value seems to be needed. Not sure if there's a more elegant
         // way.
         FormatTok->Tok.setKind(tok::kw_if);
+      } else if (it->second == TT_TryMacro) {
+        FormatTok->Tok.setKind(tok::kw_try);
+      } else if (it->second == TT_CatchMacro) {
+        FormatTok->Tok.setKind(tok::kw_catch);
       }
     } else if (FormatTok->is(tok::identifier)) {
       if (MacroBlockBeginRegex.match(Text))
