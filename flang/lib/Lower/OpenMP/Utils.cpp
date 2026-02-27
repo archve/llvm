@@ -917,6 +917,188 @@ void collectLoopRelatedInfo(
   convertLoopBounds(converter, currentLocation, result, loopVarTypeSize);
 }
 
+mlir::Value genAffinityAddr(Fortran::lower::AbstractConverter &converter,
+                            const omp::Object &object,
+                            Fortran::lower::StatementContext &stmtCtx,
+                            mlir::Location loc) {
+  fir::FirOpBuilder &builder = converter.getFirOpBuilder();
+
+  auto genRawAddress = [&](mlir::Value v) -> mlir::Value {
+    // Only wrap with hlfir::Entity if it is a Fortran entity (avoids asserts).
+    if (!hlfir::isFortranEntity(v))
+      return v;
+
+    hlfir::Entity entity{v};
+    entity = hlfir::derefPointersAndAllocatables(loc, builder, entity);
+    return hlfir::genVariableRawAddress(loc, builder, entity);
+  };
+
+  // affinity(a(3)), affinity(a(1:10)), ...
+  if (auto expr = object.ref()) {
+    fir::ExtendedValue exv =
+        converter.genExprAddr(toEvExpr(*expr), stmtCtx, &loc);
+    mlir::Value baseAddr = fir::getBase(exv);
+    return genRawAddress(baseAddr);
+  }
+
+  // affinity(a)
+  const Fortran::semantics::Symbol *sym = object.sym();
+  assert(sym && "expected symbol in affinity object");
+  mlir::Value symAddr = converter.getSymbolAddress(*sym);
+  return genRawAddress(symAddr);
+}
+
+int64_t getElementBytesOrZero(hlfir::Entity entity,
+                              const mlir::DataLayout &dl) {
+  if (entity.isBoxAddressOrValue() || entity.isAssumedRank())
+    return 0;
+
+  mlir::Type elemTy = entity.getFortranElementType();
+
+  if (auto charTy = mlir::dyn_cast<fir::CharacterType>(elemTy)) {
+    auto len = hlfir::getCharLengthIfConst(entity);
+    if (!len)
+      return 0;
+    const int64_t charBytes = charTy.getFKind();
+    return charBytes * (*len);
+  }
+
+  if (fir::isRecordWithTypeParameters(elemTy))
+    return 0;
+
+  return static_cast<int64_t>(dl.getTypeSize(elemTy));
+}
+
+// return 0 if the total number of elements cannot be determined at compile time
+static int getTotalElement(hlfir::Entity entity, mlir::Location loc,
+                           fir::FirOpBuilder &builder) {
+  if (entity.isBoxAddressOrValue() || entity.isAssumedRank())
+    return 0;
+  assert(!entity.isScalar() &&
+         "expected non-scalar entity to compute total elements");
+  const int rank = entity.getRank();
+  assert(rank >= 0 && "expected non-negative rank for non-assumed-rank entity");
+
+  int totalElems = 1;
+  for (unsigned d = 0; d < static_cast<unsigned>(rank); ++d) {
+    mlir::Value extent = hlfir::genExtent(loc, builder, entity, d);
+    auto cst = fir::getIntIfConstant(extent);
+    if (!cst)
+      return 0;
+    totalElems *= *cst;
+  }
+  return totalElems;
+}
+
+// Compute the byte span of a Fortran array section described by bounds.
+// The span is (highest_address - lowest_address + 1) * element_size
+// where addresses are computed according to Fortran column-major layout.
+// For each dimension d, the highest address is:
+//   highest_address = (ub_d - lb_d) * distance_d
+//   distance_d = product of fullExtents[0..d-1]
+//   distance_0 = 1
+// For example:
+// integer a[5][7], a(2:4, 3:5), lowest = a(2,3), highest = a(4,5)
+// lowest = (2-1) * (3-1) * 5 = 11
+// highest = (4-1) * (5-1) * 5 = 23
+// total span = 23 - 11 + 1 = 13 elements
+static mlir::Value computeBoundsSpan(fir::FirOpBuilder &builder,
+                                     mlir::Location loc,
+                                     llvm::ArrayRef<mlir::Value> bounds,
+                                     hlfir::Entity entity) {
+  assert(!bounds.empty() && "expected non-empty bounds to compute span");
+  auto fullExtents = hlfir::genExtentsVector(loc, builder, entity);
+  assert(fullExtents.size() == bounds.size() &&
+         "expected bounds and full extents to have the same size");
+  mlir::Value one =
+      builder.createIntegerConstant(loc, builder.getIndexType(), 1);
+  mlir::Value span = one;     // inclusive: +1
+  mlir::Value distance = one; // column-major linearization factor
+  for (auto [b, extent] : llvm::zip(bounds, fullExtents)) {
+    auto mb = b.getDefiningOp<mlir::omp::MapBoundsOp>();
+    mlir::Value delta = mlir::arith::SubIOp::create(
+        builder, loc, mb.getUpperBound(), mb.getLowerBound());
+
+    span = mlir::arith::AddIOp::create(
+        builder, loc, span,
+        mlir::arith::MulIOp::create(builder, loc, delta, distance));
+
+    distance = mlir::arith::MulIOp::create(builder, loc, distance, extent);
+  }
+  // Convert from index to i64 (bounds are in index type)
+  return fir::ConvertOp::create(builder, loc, builder.getI64Type(), span);
+}
+
+mlir::Value genAffinityLen(fir::FirOpBuilder &builder, mlir::Location loc,
+                           const mlir::DataLayout &dl, hlfir::Entity entity,
+                           llvm::ArrayRef<mlir::Value> bounds) {
+  int64_t elemBytes = getElementBytesOrZero(entity, dl);
+
+  if (entity.isScalar()) {
+    return builder.createIntegerConstant(loc, builder.getI64Type(), elemBytes);
+  }
+
+  if (!bounds.empty()) {
+    mlir::Value spanElems = computeBoundsSpan(builder, loc, bounds, entity);
+    return mlir::arith::MulIOp::create(
+        builder, loc, spanElems,
+        builder.createIntegerConstant(loc, builder.getIntegerType(64),
+                                      elemBytes));
+  }
+
+  // whole object => whole size if static, else 0
+  int64_t wholeBytes = getTotalElement(entity, loc, builder) * elemBytes;
+  return builder.createIntegerConstant(loc, builder.getI64Type(), wholeBytes);
+}
+
+bool hasIVReference(
+    const omp::Object &object,
+    const llvm::SmallPtrSetImpl<const Fortran::semantics::Symbol *> &ivSyms) {
+  auto ref = object.ref();
+  if (!ref)
+    return false;
+
+  Fortran::lower::SomeExpr expr = toEvExpr(*ref);
+
+  for (Fortran::evaluate::SymbolRef s : CollectSymbols(expr)) {
+    const Fortran::semantics::Symbol &ult = s->GetUltimate();
+    if (ivSyms.contains(&ult))
+      return true;
+  }
+  return false;
+}
+
+mlir::Value genIteratorCoordinate(Fortran::lower::AbstractConverter &converter,
+                                  hlfir::Entity entity,
+                                  llvm::ArrayRef<mlir::Value> ivs,
+                                  mlir::Location loc) {
+  auto &builder = converter.getFirOpBuilder();
+  mlir::Value base = entity.getBase();
+
+  // If base is a reference-to-box, load it so array_coor sees the box value
+  if (auto refTy = mlir::dyn_cast<fir::ReferenceType>(base.getType())) {
+    if (mlir::isa<fir::BoxType>(refTy.getEleTy()))
+      base = fir::LoadOp::create(builder, loc, base);
+  }
+
+  // Build shape from the entity extents
+  auto extents = hlfir::genExtentsVector(loc, builder, entity);
+  assert(extents.size() == ivs.size() &&
+         "expected the number of extents and iteration variables to match for "
+         "iterator");
+  mlir::Value shape = fir::ShapeOp::create(builder, loc, extents);
+
+  mlir::Type elementToRefTy =
+      fir::ReferenceType::get(entity.getFortranElementType());
+
+  return fir::ArrayCoorOp::create(builder, loc, elementToRefTy,
+                                  /*memref=*/base,
+                                  /*shape=*/shape,
+                                  /*slice=*/mlir::Value{},
+                                  /*indices=*/ivs,
+                                  /*typeparams=*/mlir::ValueRange{});
+}
+
 } // namespace omp
 } // namespace lower
 } // namespace Fortran
