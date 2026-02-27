@@ -16,7 +16,7 @@
 
 // Avoid <mutex> if possible to avoid introduction of C++ runtime
 // library dependence.
-#ifndef _WIN32
+#if !defined(_WIN32) && !RT_GPU_TARGET
 #define USE_PTHREADS 1
 #else
 #undef USE_PTHREADS
@@ -34,7 +34,7 @@ namespace Fortran::runtime {
 
 class Lock {
 public:
-#if RT_USE_PSEUDO_LOCK
+#if RT_USE_PSEUDO_LOCK || RT_GPU_TARGET
   // No lock implementation, e.g. for using together
   // with RT_USE_PSEUDO_FILE_UNIT.
   // The users of Lock class may use it under
@@ -88,7 +88,7 @@ public:
   }
 
 private:
-#if RT_USE_PSEUDO_FILE_UNIT
+#if RT_USE_PSEUDO_FILE_UNIT || RT_GPU_TARGET
   // No state.
 #elif USE_PTHREADS
   pthread_mutex_t mutex_{};
