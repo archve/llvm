@@ -1,5 +1,6 @@
 #include "Generators.h"
 #include "clang/Basic/Specifiers.h"
+#include "llvm/ADT/StringRef.h"
 #include "llvm/Support/JSON.h"
 
 using namespace llvm;
@@ -565,6 +566,20 @@ static void serializeInfo(const EnumValueInfo &I, Object &Obj) {
     Obj["ValueExpr"] = I.ValueExpr;
   else
     Obj["Value"] = I.Value;
+
+  if (I.Description.empty())
+    return;
+
+  json::Value CommentsArray = Array();
+  auto &CommentsArrayRef = *CommentsArray.getAsArray();
+  Object TempObj;
+  for (const auto &Child : I.Description) {
+    for (const auto &CI : Child.Children)
+      if (Object ChildJson = serializeComment(*CI, TempObj); !ChildJson.empty())
+        CommentsArrayRef.push_back(std::move(ChildJson));
+  }
+  if (!CommentsArrayRef.empty())
+    Obj["Description"] = CommentsArray;
 }
 
 static void serializeInfo(const EnumInfo &I, json::Object &Obj,
@@ -583,7 +598,15 @@ static void serializeInfo(const EnumInfo &I, json::Object &Obj,
   }
 
   if (!I.Members.empty())
-    serializeArray(I.Members, Obj, "Members", SerializeInfoLambda);
+    serializeArray(I.Members, Obj, "Members", SerializeInfoLambda, "End",
+                   [&I](Object &JsonObj) {
+                     for (const auto &Member : I.Members) {
+                       if (!Member.Description.empty()) {
+                         JsonObj["HasComments"] = true;
+                         break;
+                       }
+                     }
+                   });
 }
 
 static void
