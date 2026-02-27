@@ -4078,6 +4078,16 @@ libc_support_library(
 )
 
 libc_support_library(
+    name = "__support_math_bf16div",
+    hdrs = ["src/__support/math/bf16div.h"],
+    deps = [
+        ":__support_fputil_bfloat16",
+        ":__support_fputil_basic_operations",
+        ":__support_macros_config",
+    ],
+)
+
+libc_support_library(
     name = "__support_math_ilogbf16",
     hdrs = ["src/__support/math/ilogbf16.h"],
     deps = [
@@ -6754,6 +6764,13 @@ libc_math_function(
 
 libc_math_function(
     name = "fminimum_numf16",
+)
+
+libc_math_function(
+    name = "bf16div",
+    additional_deps = [
+        ":__support_math_bf16div",
+    ],
 )
 
 libc_math_function(
