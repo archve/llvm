@@ -2915,8 +2915,13 @@ bool QualType::isTriviallyCopyableType(const ASTContext &Context) const {
 
 // FIXME: each call will trigger a full computation, cache the result.
 bool QualType::isBitwiseCloneableType(const ASTContext &Context) const {
+  if (isNull() || getTypePtr()->containsErrors() ||
+      getTypePtr()->isIncompleteType())
+    return false;
   auto CanonicalType = getCanonicalType();
   if (CanonicalType.hasNonTrivialObjCLifetime())
+    return false;
+  if (CanonicalType->containsErrors())
     return false;
   if (CanonicalType->isArrayType())
     return Context.getBaseElementType(CanonicalType)
@@ -2940,18 +2945,31 @@ bool QualType::isBitwiseCloneableType(const ASTContext &Context) const {
   if (RD->mayInsertExtraPadding())
     return false;
 
+  auto isCycleBackToRD = [RD](QualType T) {
+    return !T.isNull() && !T->containsErrors() &&
+           T.getCanonicalType()->getAsRecordDecl() == RD;
+  };
+
   for (auto *const Field : RD->fields()) {
+    if (isCycleBackToRD(Field->getType()))
+      return false;
     if (!Field->getType().isBitwiseCloneableType(Context))
       return false;
   }
 
   if (const auto *CXXRD = dyn_cast<CXXRecordDecl>(RD)) {
-    for (auto Base : CXXRD->bases())
+    for (auto Base : CXXRD->bases()) {
+      if (isCycleBackToRD(Base.getType()))
+        return false;
       if (!Base.getType().isBitwiseCloneableType(Context))
         return false;
-    for (auto VBase : CXXRD->vbases())
+    }
+    for (auto VBase : CXXRD->vbases()) {
+      if (isCycleBackToRD(VBase.getType()))
+        return false;
       if (!VBase.getType().isBitwiseCloneableType(Context))
         return false;
+    }
   }
   return true;
 }
