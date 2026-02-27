@@ -55,7 +55,6 @@ bool RecurrenceDescriptor::isIntegerRecurrenceKind(RecurKind Kind) {
   case RecurKind::UMin:
   case RecurKind::AnyOf:
   case RecurKind::FindIV:
-  // TODO: Make type-agnostic.
   case RecurKind::FindLast:
     return true;
   }
@@ -504,12 +503,15 @@ bool RecurrenceDescriptor::AddReductionVar(
   // Check the scalar type to handle both scalar and vector types.
   Type *ScalarTy = RecurrenceType->getScalarType();
   if (ScalarTy->isFloatingPointTy()) {
-    if (!isFloatingPointRecurrenceKind(Kind))
+    if (Kind != RecurKind::FindLast && !isFloatingPointRecurrenceKind(Kind))
       return false;
   } else if (ScalarTy->isIntegerTy()) {
     if (!isIntegerRecurrenceKind(Kind))
       return false;
     Start = lookThroughAnd(Phi, RecurrenceType, VisitedInsts, CastInsts);
+  } else if (ScalarTy->isPointerTy()) {
+    if (Kind != RecurKind::FindLast)
+      return false;
   } else {
     // Pointer min/max may exist, but it is not supported as a reduction op.
     return false;
@@ -649,7 +651,7 @@ bool RecurrenceDescriptor::AddReductionVar(
         // "FindLast-like" phis are not supported see:
         // IVDescriptorsTest.UnsupportedFindLastPhi.
         FoundFindLastLikePhi =
-            Kind == RecurKind::FindLast && !FoundFindLastLikePhi &&
+            isFindLastRecurrenceKind(Kind) && !FoundFindLastLikePhi &&
             isFindLastLikePhi(cast<PHINode>(Cur), Phi, VisitedInsts);
         if (!FoundFindLastLikePhi)
           return false;
@@ -734,7 +736,7 @@ bool RecurrenceDescriptor::AddReductionVar(
   // We only expect to match a single "find-last-like" phi per find-last
   // reduction, with no non-phi operations in the reduction use chain.
   assert((!FoundFindLastLikePhi ||
-          (Kind == RecurKind::FindLast && NumNonPHIUsers == 0)) &&
+          (isFindLastRecurrenceKind(Kind) && NumNonPHIUsers == 0)) &&
          "Unexpectedly matched a 'find-last-like' phi");
 
   if (isAnyOfRecurrenceKind(Kind) && NumCmpSelectPatternInst != 1)
